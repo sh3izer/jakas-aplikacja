@@ -23,6 +23,9 @@ export interface Reference {
   nutrients: Nutrients;
 }
 
+/** Serving label used for "the whole package" (net weight from the label). */
+export const PACKAGE_LABEL = 'całe opakowanie';
+
 export interface Serving {
   label: string;
   /** Size of one serving expressed in the product's basis unit (g or ml). */

@@ -45,6 +45,9 @@ export interface ParsedTable {
   servingSize: number | null;
   fields: Record<NutrientKey, ParsedField>;
   rows: string[];
+  /** Net weight/volume of the whole package, if it was visible. */
+  packageSize?: number | null;
+  productName?: string | null;
 }
 
 export const LOW_CONFIDENCE = 0.8;
@@ -289,7 +292,44 @@ export function parseNutritionTable(lines: OcrLine[], opts: { lowConfidence?: nu
     fields.salt = makeField(Math.round(s.v * 2.5 * 100) / 100, 'review', s.row.text, 'Wyliczono z sodu (× 2,5) — potwierdź');
   }
 
-  // ---- Cross-field plausibility: anything inconsistent goes to review. ----
+  return finalizeTable({
+    basis: { unit: basis.unit, amount: basis.amount, detected: basis.detected, reason: basis.reason },
+    servingSize: basis.servingSize,
+    fields,
+    rows: rows.map((r) => r.text),
+  });
+}
+
+/** Highest value that can physically appear on a label for the given basis. */
+function physicalLimit(key: NutrientKey, unit: BasisUnit, servingSize: number | null): number {
+  const per100 = key === 'kcal' ? 900 : 100;
+  if (unit !== 'portion') return per100;
+  // Per portion: scale by the portion size if known, otherwise a generous cap.
+  return servingSize ? (per100 * servingSize) / 100 : key === 'kcal' ? 2500 : 250;
+}
+
+/**
+ * Shared final pass for every recognition engine:
+ *  1. values that cannot exist (e.g. 9900 kcal or 3000 g of salt per 100 g)
+ *     are discarded — the field stays empty and must be filled in by hand;
+ *  2. cross-field plausibility issues flag the involved fields for review.
+ */
+export function finalizeTable(table: ParsedTable): ParsedTable {
+  const { fields, basis } = table;
+  for (const k of NUTRIENT_KEYS) {
+    const f = fields[k];
+    if (f.value == null) continue;
+    const limit = physicalLimit(k, basis.unit, table.servingSize);
+    if (!Number.isFinite(f.value) || f.value < 0 || f.value > limit) {
+      const shown = String(f.value).replace('.', ',');
+      fields[k] = {
+        value: null,
+        status: 'review',
+        source: f.source,
+        reason: `Odczytano „${shown}” — to niemożliwe ${basis.unit === 'portion' ? 'na porcję' : `na 100 ${basis.unit}`}. Wpisz wartość z opakowania.`,
+      };
+    }
+  }
   const nutrients: Nutrients = emptyNutrients();
   for (const k of NUTRIENT_KEYS) nutrients[k] = fields[k].value;
   const issues = validateReference({ unit: basis.unit, amount: basis.amount, nutrients });
@@ -301,13 +341,7 @@ export function parseNutritionTable(lines: OcrLine[], opts: { lowConfidence?: nu
       if (issue.field === 'kcal') for (const k of ['protein', 'carbs', 'fat'] as NutrientKey[]) flag(fields[k], 'sprawdź razem z kaloriami');
     }
   }
-
-  return {
-    basis: { unit: basis.unit, amount: basis.amount, detected: basis.detected, reason: basis.reason },
-    servingSize: basis.servingSize,
-    fields,
-    rows: rows.map((r) => r.text),
-  };
+  return table;
 }
 
 function flag(f: ParsedField, reason: string) {

@@ -11,7 +11,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { Button, Chip, Field, Notice, Press, SectionTitle, SheetHeader, T } from '../components/ui';
 import { alert, confirm, showError } from '../components/actions';
 import {
-  BasisUnit, NUTRIENT_KEYS, NUTRIENT_LABELS, NUTRIENT_UNITS, NutrientKey, Nutrients, defaultReferenceAmount, emptyNutrients,
+  BasisUnit, NUTRIENT_KEYS, PACKAGE_LABEL, Serving, NUTRIENT_LABELS, NUTRIENT_UNITS, NutrientKey, Nutrients, defaultReferenceAmount, emptyNutrients,
   formatNumber, parseDecimal, validateReference,
 } from '../core/nutrition';
 import type { Product } from '../core/types';
@@ -35,6 +35,7 @@ export default function ProductForm() {
   const [values, setValues] = useState<Record<NutrientKey, string>>(() => Object.fromEntries(NUTRIENT_KEYS.map((k) => [k, ''])) as Record<NutrientKey, string>);
   const [servingLabel, setServingLabel] = useState('');
   const [servingSize, setServingSize] = useState('');
+  const [packageSize, setPackageSize] = useState('');
   const [review, setReview] = useState<Review>({});
   const [fromOcr, setFromOcr] = useState(false);
   const [ocrRows, setOcrRows] = useState<string[]>([]);
@@ -62,6 +63,7 @@ export default function ProductForm() {
             setServingLabel('porcja');
             setServingSize(formatNumber(tb.servingSize, 1));
           }
+          if (tb.packageSize && tb.basis.unit !== 'portion') setPackageSize(formatNumber(tb.packageSize, 1));
           setValues(v);
           setReview(r);
         }
@@ -76,10 +78,13 @@ export default function ProductForm() {
           setUnit(p.unit);
           const scale = defaultReferenceAmount(p.unit) / p.refAmount;
           setValues(Object.fromEntries(NUTRIENT_KEYS.map((k) => [k, p.nutrients[k] == null ? '' : formatNumber(p.nutrients[k]! * scale, 3)])) as Record<NutrientKey, string>);
-          if (p.servings[0]) {
-            setServingLabel(p.servings[0].label);
-            setServingSize(formatNumber(p.servings[0].size, 1));
+          const portion = p.servings.find((x) => x.label !== PACKAGE_LABEL);
+          const pkg = p.servings.find((x) => x.label === PACKAGE_LABEL);
+          if (portion) {
+            setServingLabel(portion.label);
+            setServingSize(formatNumber(portion.size, 1));
           }
+          if (pkg) setPackageSize(formatNumber(pkg.size, 1));
         }
       }
     })().catch(showError);
@@ -125,6 +130,16 @@ export default function ProductForm() {
       alert('Porcja', 'Wielkość porcji musi być liczbą większą od zera.');
       return;
     }
+    const pkgSize = parseDecimal(packageSize);
+    if (packageSize.trim() && (pkgSize == null || pkgSize <= 0 || pkgSize > 100000)) {
+      alert('Całe opakowanie', 'Masa opakowania musi być liczbą większą od zera.');
+      return;
+    }
+    const servings: Serving[] = [];
+    if (unit !== 'portion') {
+      if (size) servings.push({ label: servingLabel.trim() && servingLabel.trim() !== PACKAGE_LABEL ? servingLabel.trim() : 'porcja', size });
+      if (pkgSize) servings.push({ label: PACKAGE_LABEL, size: pkgSize });
+    }
     const issues = validateReference({ unit, amount: refAmount, nutrients }).filter((i) => !(i.field === 'kcal' && nutrients.kcal == null));
     const doSave = async () => {
       setSaving(true);
@@ -140,7 +155,7 @@ export default function ProductForm() {
           unit,
           refAmount,
           nutrients,
-          servings: size && unit !== 'portion' ? [{ label: servingLabel.trim() || 'porcja', size }] : [],
+          servings,
           sourceUrl: existing?.sourceUrl ?? null,
           verifiedAt: null,
           favorite: existing?.favorite ?? false,
@@ -246,6 +261,16 @@ export default function ProductForm() {
 
         {unit !== 'portion' ? (
           <>
+            <SectionTitle>Całe opakowanie</SectionTitle>
+            <View style={[styles.card, { backgroundColor: t.surface, borderColor: t.border }]}>
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: space(3) }}>
+                <T v="label" style={{ flex: 1 }}>Masa netto opakowania</T>
+                <Field testID="package-size" containerStyle={{ width: 140 }} value={packageSize} onChangeText={setPackageSize} keyboardType="decimal-pad" suffix={unit} placeholder="np. 250" accessibilityLabel="Masa netto opakowania" />
+              </View>
+              <T v="caption" style={{ marginTop: 6, lineHeight: 18 }}>
+                Opcjonalnie. Wartości są podane na 100 {unit} — wpisz masę całego produktu z opakowania, a przy dodawaniu wybierzesz „{PACKAGE_LABEL}” jednym dotknięciem.
+              </T>
+            </View>
             <SectionTitle>Porcja (opcjonalnie)</SectionTitle>
             <View style={{ flexDirection: 'row', gap: space(3) }}>
               <Field containerStyle={{ flex: 1 }} label="Nazwa porcji" value={servingLabel} onChangeText={setServingLabel} placeholder="np. kromka" />

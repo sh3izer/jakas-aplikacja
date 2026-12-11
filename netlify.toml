@@ -3,6 +3,11 @@
   command = "npm run build:pwa"
   publish = "dist"
 
+[functions]
+  # netlify/functions/scan-label.mts — AI reading of nutrition tables (optional)
+  directory = "netlify/functions"
+  node_bundler = "esbuild"
+
 [build.environment]
   NODE_VERSION = "22"
 

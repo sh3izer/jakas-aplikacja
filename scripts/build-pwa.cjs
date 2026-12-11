@@ -102,6 +102,7 @@ self.addEventListener('fetch', (event) => {
   if (req.method !== 'GET') return;
   const url = new URL(req.url);
   if (url.origin !== self.location.origin) return; // Open Food Facts etc.: network only
+  if (url.pathname.startsWith('/.netlify/')) return; // server functions: never cached
 
   // App navigation: network first (fresh version), cached shell when offline.
   if (req.mode === 'navigate') {

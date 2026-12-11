@@ -20,7 +20,7 @@ export function DialogHost() {
   return (
     <Modal transparent animationType="fade" visible onRequestClose={() => press(cancel?.onPress)}>
       <Pressable style={[styles.backdrop, { backgroundColor: t.overlay, justifyContent: d.sheet ? 'flex-end' : 'center' }]} onPress={() => press(cancel?.onPress)} accessibilityLabel="Zamknij">
-        <Pressable onPress={() => {}} style={[d.sheet ? styles.sheet : styles.dialog, { paddingBottom: d.sheet ? insets.bottom + space(2) : 0 }]}>
+        <Pressable testID="dialog" onPress={() => {}} style={[d.sheet ? styles.sheet : styles.dialog, { paddingBottom: d.sheet ? insets.bottom + space(2) : 0 }]}>
           <View style={[styles.card, { backgroundColor: t.surface }]}>
             <View style={{ padding: space(4), alignItems: 'center' }}>
               <T v={d.sheet ? 'label' : 'heading'} color={d.sheet ? t.textMuted : t.text} style={{ textAlign: 'center' }}>{d.title}</T>

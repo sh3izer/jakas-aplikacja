@@ -7,7 +7,8 @@ import { Ionicons } from '@expo/vector-icons';
 import { GoalsForm, draftToGoals, goalsToDraft } from '../components/GoalsForm';
 import { MACRO_LABELS } from '../components/Summary';
 import { alert, confirm } from '../components/actions';
-import { Button, Chip, Divider, Notice, Press, SectionTitle, SheetHeader, T, tap } from '../components/ui';
+import { Button, Chip, Divider, Field, Notice, Press, SectionTitle, SheetHeader, T, tap } from '../components/ui';
+import { aiScanEnabledOnServer, aiScanSupported } from '../services/labelScan';
 import { flushDatabase, getRepo } from '../services/database';
 import { catalogUrl, checkFastFoodUpdates } from '../services/fastFoodUpdates';
 import { backupSupported, pickBackupFile, reloadApp, saveBackupFile } from '../services/backupFile';
@@ -25,6 +26,23 @@ export default function SettingsScreen() {
   const [goalSaved, setGoalSaved] = useState(false);
   const [ffInfo, setFfInfo] = useState<{ version: number | null; date: string | null }>({ version: null, date: null });
   const [checking, setChecking] = useState(false);
+  const [aiServer, setAiServer] = useState<boolean | null>(null);
+  const [aiCode, setAiCode] = useState(settings.aiScanCode);
+
+  useEffect(() => {
+    if (!aiScanSupported) return;
+    let alive = true;
+    aiScanEnabledOnServer(true).then((ok) => alive && setAiServer(ok));
+    return () => {
+      alive = false;
+    };
+  }, []);
+
+  const saveAiCode = async () => {
+    await update({ aiScanCode: aiCode.trim() });
+    tap('success');
+    alert(aiCode.trim() ? 'Zapisano kod' : 'Wyłączono odczyt AI', aiCode.trim() ? 'Zrób zdjęcie tabeli, aby sprawdzić odczyt AI.' : 'Tabele będą odczytywane na telefonie (mniej dokładnie).');
+  };
 
   useEffect(() => {
     getRepo().then(async (r) => setFfInfo({ version: await r.getSetting<number>('fastfood.version'), date: await r.getSetting<string>('fastfood.updated_at') }));
@@ -160,6 +178,34 @@ export default function SettingsScreen() {
           </Press>
         </View>
 
+        {aiScanSupported ? (
+          <>
+            <SectionTitle>Odczyt tabel przez AI</SectionTitle>
+            <View style={[styles.card, { backgroundColor: t.surface, borderColor: t.border }]}>
+              <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+                <Ionicons
+                  name={aiServer ? (settings.aiScanCode ? 'checkmark-circle' : 'key-outline') : 'alert-circle-outline'}
+                  size={18}
+                  color={aiServer ? (settings.aiScanCode ? t.success : t.textMuted) : t.warning}
+                />
+                <T v="label" style={{ marginLeft: 6, flex: 1 }}>
+                  {aiServer == null ? 'Sprawdzam serwer…'
+                    : !aiServer ? 'Serwer nie ma skonfigurowanego klucza AI'
+                    : settings.aiScanCode ? 'Włączony' : 'Serwer gotowy — wpisz kod dostępu'}
+                </T>
+              </View>
+              <T v="caption" style={{ marginTop: 6, lineHeight: 18 }}>
+                Znacznie dokładniejszy niż odczyt na telefonie. Zdjęcie tabeli jest wysyłane do modelu AI firmy Anthropic przez Twój serwer (Netlify) i nie jest przechowywane. Odczytane wartości zawsze sprawdzasz przed zapisaniem.
+                {aiServer === false ? ' Konfiguracja: zmienne ANTHROPIC_API_KEY i KES_ACCESS_CODE w Netlify (instrukcja w README).' : ''}
+              </T>
+              <View style={{ flexDirection: 'row', gap: space(2), marginTop: space(3), alignItems: 'flex-end' }}>
+                <Field containerStyle={{ flex: 1 }} label="Kod dostępu" value={aiCode} onChangeText={setAiCode} secureTextEntry autoCapitalize="none" autoCorrect={false} placeholder="KES_ACCESS_CODE" />
+                <Button title="Zapisz" kind="secondary" onPress={saveAiCode} disabled={aiCode.trim() === settings.aiScanCode} />
+              </View>
+            </View>
+          </>
+        ) : null}
+
         {backupSupported ? (
           <>
             <SectionTitle>Kopia zapasowa</SectionTitle>
@@ -191,7 +237,7 @@ export default function SettingsScreen() {
         <SectionTitle>Prywatność</SectionTitle>
         <View style={[styles.card, { backgroundColor: t.surface, borderColor: t.border }]}>
           <T v="caption" style={{ lineHeight: 18 }}>
-            Wszystkie dane (historia, produkty, cele) są przechowywane wyłącznie na tym urządzeniu. Brak reklam, analityki i trackerów. Do internetu wysyłane są jedynie zapytania o produkty do Open Food Facts (nazwa lub kod kreskowy). Zdjęcia tabel są analizowane na telefonie.
+            Wszystkie dane (historia, produkty, cele) są przechowywane wyłącznie na tym urządzeniu. Brak reklam, analityki i trackerów. Do internetu wysyłane są jedynie zapytania o produkty do Open Food Facts (nazwa lub kod kreskowy). Zdjęcia tabel są analizowane na telefonie, a przy włączonym odczycie AI — wysyłane jednorazowo do modelu AI (Anthropic).
           </T>
         </View>
         <T v="caption" color={t.textFaint} style={{ textAlign: 'center', marginTop: space(6) }}>

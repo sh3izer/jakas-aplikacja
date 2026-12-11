@@ -1,0 +1,87 @@
+import { AiLabel, AI_LABEL_SCHEMA, tableFromAi, validateAiLabel } from '../core/ocr/labelAi';
+import { finalizeTable, parseNutritionTable } from '../core/ocr/parseNutritionTable';
+
+const base = (values: Partial<AiLabel['values']>, extra: Partial<AiLabel> = {}): AiLabel => ({
+  is_nutrition_label: true,
+  basis: '100g',
+  portion_size: null,
+  package_size: null,
+  product_name: null,
+  values: { kcal: null, kj: null, fat: null, carbs: null, sugars: null, fiber: null, protein: null, salt: null, sodium_mg: null, ...values },
+  uncertain: [],
+  note: '',
+  ...extra,
+});
+
+const granola = { kcal: 368, kj: 1554, fat: 6.5, carbs: 60, sugars: 1.2, fiber: 9.8, protein: 13, salt: 0.02 };
+
+describe('tableFromAi', () => {
+  it('keeps clean, consistent values as ok', () => {
+    const t = tableFromAi(base(granola, { portion_size: 30, package_size: 500 }));
+    expect(t.basis).toMatchObject({ unit: 'g', amount: 100, detected: true });
+    expect(t.fields.kcal).toMatchObject({ value: 368, status: 'ok' });
+    expect(t.fields.salt).toMatchObject({ value: 0.02, status: 'ok' });
+    expect(t.servingSize).toBe(30);
+    expect(t.packageSize).toBe(500);
+  });
+
+  it('flags fields the model was unsure about', () => {
+    const t = tableFromAi(base(granola, { uncertain: ['fiber'] }));
+    expect(t.fields.fiber.status).toBe('review');
+    expect(t.fields.protein.status).toBe('ok');
+  });
+
+  it('flags kcal that disagrees with the printed kJ', () => {
+    const t = tableFromAi(base({ ...granola, kcal: 868 }));
+    expect(t.fields.kcal.status).toBe('review');
+    expect(t.fields.kcal.reason).toMatch(/kJ/);
+  });
+
+  it('converts kJ-only and sodium-only labels, always for review', () => {
+    const t = tableFromAi(base({ ...granola, kcal: null, salt: null, sodium_mg: 400 }));
+    expect(t.fields.kcal).toMatchObject({ value: 371, status: 'review' });
+    expect(t.fields.salt).toMatchObject({ value: 1, status: 'review' });
+  });
+
+  it('drops physically impossible values instead of showing them', () => {
+    const t = tableFromAi(base({ ...granola, kcal: 9900, salt: 3000 }));
+    expect(t.fields.kcal).toMatchObject({ value: null, status: 'review' });
+    expect(t.fields.kcal.reason).toMatch(/niemożliwe/);
+    expect(t.fields.salt).toMatchObject({ value: null, status: 'review' });
+  });
+
+  it('uses portion limits scaled by the portion size', () => {
+    const t = tableFromAi(base({ kcal: 450, fat: 20, carbs: 50, protein: 15 }, { basis: 'portion', portion_size: 150 }));
+    expect(t.basis.unit).toBe('portion');
+    expect(t.fields.kcal.value).toBe(450);
+  });
+});
+
+describe('validateAiLabel', () => {
+  it('rejects malformed answers and drops non-numeric values', () => {
+    expect(() => validateAiLabel(null)).toThrow();
+    expect(() => validateAiLabel({ is_nutrition_label: true, basis: 'per jar' })).toThrow();
+    const v = validateAiLabel({ ...base(granola), values: { ...granola, fat: '6,5' }, uncertain: ['fat', 'bogus'] });
+    expect(v.values.fat).toBeNull();
+    expect(v.uncertain).toEqual(['fat']);
+  });
+
+  it('schema lists every property as required (structured outputs)', () => {
+    expect([...AI_LABEL_SCHEMA.required].sort()).toEqual(Object.keys(AI_LABEL_SCHEMA.properties).sort());
+    expect([...AI_LABEL_SCHEMA.properties.values.required].sort()).toEqual(Object.keys(AI_LABEL_SCHEMA.properties.values.properties).sort());
+  });
+});
+
+describe('local OCR: impossible values', () => {
+  it('a lost decimal comma that yields 989 g of protein is discarded', () => {
+    const lines = ['Wartość odżywcza w 100 g', 'Wartość energetyczna 1554 kJ / 368 kcal', 'Tłuszcz 6,5 g', 'Węglowodany 60 g', 'Białko 989 g', 'Sól 0,02 g'].map((text, i) => ({ text, confidence: 0.95, x: 0, y: i * 20, width: 300, height: 16 }));
+    const t = parseNutritionTable(lines);
+    expect(t.fields.protein).toMatchObject({ value: null, status: 'review' });
+    expect(t.fields.fat.value).toBe(6.5);
+  });
+
+  it('finalizeTable leaves plausible values untouched', () => {
+    const t = finalizeTable(tableFromAi(base(granola)));
+    expect(t.fields.carbs).toMatchObject({ value: 60, status: 'ok' });
+  });
+});

@@ -166,7 +166,7 @@ function assert(cond, msg) {
       assert(backup.app === 'kes' && backup.tables.entries.length >= 4, 'backup contains entries');
       const [chooser] = await Promise.all([page.waitForEvent('filechooser'), page.getByLabel('Przywróć').first().click()]);
       await chooser.setFiles(backupPath);
-      await page.getByLabel('Przywróć').last().click(); // confirm dialog
+      await page.getByTestId('dialog').getByLabel('Przywróć').click(); // confirm dialog
       await page.getByTestId('add-button').waitFor({ timeout: 20000 });
       await page.waitForTimeout(800);
       assert(await page.getByText(fakeCamera ? '1215' : '1275').count() > 0, 'data intact after restore');
@@ -225,6 +225,59 @@ function assert(cond, msg) {
       failures++;
       await page.screenshot({ path: `${outDir}/ocr-failure.png` }).catch(() => {});
       console.error(`✗ ocr-in-pwa: ${e.message}`);
+    }
+
+    // AI reading: the server function is mocked here (no API key in tests);
+    // checks the app side end to end: settings → photo → review → package serving.
+    const ctx2 = await b.newContext({ viewport: { width: 393, height: 852 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true, permissions: ['camera'] });
+    const p2 = await ctx2.newPage();
+    let posted = null;
+    await p2.route('**/.netlify/functions/scan-label', async (route) => {
+      if (route.request().method() === 'GET') return route.fulfill({ json: { enabled: true } });
+      posted = route.request().postDataJSON();
+      if (posted.code !== 'kod123') return route.fulfill({ status: 401, json: { error: 'Nieprawidłowy kod dostępu' } });
+      return route.fulfill({ json: { label: {
+        is_nutrition_label: true, basis: '100g', portion_size: 30, package_size: 500, product_name: 'Granola testowa',
+        values: { kcal: 368, kj: 1554, fat: 6.5, carbs: 60, sugars: 1.2, fiber: 9.8, protein: 13, salt: 0.02, sodium_mg: null },
+        uncertain: ['fiber'], note: '',
+      } } });
+    });
+    try {
+      await p2.goto(base);
+      await p2.getByTestId('goal-kcal').waitFor({ timeout: 20000 });
+      await p2.getByTestId('onboarding-save').click();
+      await p2.getByLabel('Ustawienia').click();
+      await p2.getByText('Serwer gotowy — wpisz kod dostępu').waitFor({ timeout: 10000 });
+      await p2.getByPlaceholder('KES_ACCESS_CODE').fill('kod123');
+      await p2.getByLabel('Zapisz', { exact: true }).click();
+      await p2.getByTestId('dialog').getByLabel('OK', { exact: true }).click();
+      await p2.getByText('Włączony', { exact: true }).waitFor();
+      await p2.getByLabel('Zamknij').first().click();
+      await p2.getByTestId('add-button').click();
+      await p2.getByText('Tabela (OCR)').click();
+      await p2.getByText('Odczyt AI').waitFor({ timeout: 10000 });
+      await p2.getByTestId('shutter').click();
+      await p2.getByTestId('nutrient-kcal').waitFor({ timeout: 30000 });
+      await p2.waitForTimeout(500);
+      await p2.screenshot({ path: `${outDir}/ai-review.png` });
+      assert(posted && posted.mediaType === 'image/jpeg' && posted.image.length > 1000, 'photo sent as JPEG');
+      assert(await p2.getByTestId('nutrient-kcal').inputValue() === '368', 'AI kcal 368');
+      assert(await p2.getByTestId('package-size').inputValue() === '500', 'package size prefilled');
+      assert(await p2.getByTestId('product-name').inputValue() === 'Granola testowa', 'name prefilled');
+      assert(await p2.getByText('Do sprawdzenia: 1').count() === 1, 'uncertain fiber must be confirmed');
+      await p2.getByLabel('Potwierdź wartość').click();
+      await p2.getByTestId('product-save').click();
+      await p2.getByText('całe opakowanie (500 g)').waitFor({ timeout: 10000 });
+      await p2.getByText('całe opakowanie (500 g)').click();
+      await p2.waitForTimeout(300);
+      const kc = await p2.getByTestId('computed-kcal').innerText();
+      assert(kc.startsWith('1840'), `whole package 500 g × 3,68 = 1840 kcal, got ${kc}`);
+      await p2.screenshot({ path: `${outDir}/ai-portion-package.png` });
+      console.log('✓ ai-scan-in-pwa (mock serwera)');
+    } catch (e) {
+      failures++;
+      await p2.screenshot({ path: `${outDir}/ai-failure.png` }).catch(() => {});
+      console.error(`✗ ai-scan-in-pwa: ${e.message}`);
     }
     await b.close();
   }

@@ -14,7 +14,7 @@ import { Button, Chip, Divider, Notice, Press, SheetHeader, StatusBadge, T, tap 
 import { confirm, showError } from '../components/actions';
 import { dayTitle, daySubtitle } from '../core/dates';
 import {
-  NUTRIENT_KEYS, NUTRIENT_LABELS, Serving, formatNumber, formatNutrient, isFiniteNumber, parseDecimal, scaleNutrients,
+  NUTRIENT_KEYS, NUTRIENT_LABELS, PACKAGE_LABEL, Serving, formatNumber, formatNutrient, isFiniteNumber, parseDecimal, scaleNutrients,
 } from '../core/nutrition';
 import type { Entry, Product } from '../core/types';
 import { newId } from '../core/types';
@@ -219,11 +219,14 @@ export default function Portion() {
                   setUnit({ kind: 'base' });
                 }} />
                 {product.servings.map((s) => (
-                  <Chip key={s.label} label={s.label} active={unit.kind === 'serving' && unit.serving.label === s.label} onPress={() => {
+                  <Chip key={s.label} label={s.label.includes('(') ? s.label : `${s.label} (${formatNumber(s.size, 1)} ${product.unit})`} active={unit.kind === 'serving' && unit.serving.label === s.label} onPress={() => {
                     setUnit({ kind: 'serving', serving: s });
                     setAmount('1');
                   }} />
                 ))}
+                {!editing && product.unit !== 'portion' && !product.servings.some((s) => s.label === PACKAGE_LABEL || s.label.startsWith('opakowanie')) ? (
+                  <Chip label="całe opakowanie…" icon="add" active={false} onPress={() => router.push({ pathname: '/product-form', params: { id: product.id } })} />
+                ) : null}
               </ScrollView>
               <View style={{ flexDirection: 'row', gap: 8, paddingTop: space(2), flexWrap: 'wrap' }}>
                 {presets.map((v) => (

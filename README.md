@@ -16,7 +16,7 @@ Jeden kod źródłowy (React Native + TypeScript) działa w dwóch formach:
 - **Ekran główny**: pasek dnia rozwijany w kalendarz (poprzednie/przyszłe dni, „Dziś”), pierścień kalorii (spożyto / cel / pozostało), animowane paski białka, węglowodanów, tłuszczów i błonnika (ilość, cel, pozostało, %), cukry i sól, lista zjedzonych produktów.
 - **Dodawanie**: wyszukiwarka (lokalna baza + Open Food Facts online), ulubione, ostatnio używane, gramatura/ml/porcje z przeliczaniem na żywo.
 - **Skaner kodów kreskowych** EAN-13, EAN-8, UPC-A/E (z walidacją sumy kontrolnej) → lokalna baza → Open Food Facts → gdy brak: dodanie ręczne lub skan tabeli.
-- **OCR tabeli wartości odżywczych**: zdjęcie lub plik z galerii → rozpoznanie na urządzeniu → kcal, białko, tłuszcz, węglowodany, cukry, błonnik, sól; wykrywanie 100 g / 100 ml / porcji; polskie przecinki, „< 0,5 g”, mg, kJ→kcal, sód→sól. **Niepewne pola są oznaczone i nie da się zapisać produktu, dopóki ich nie potwierdzisz.**
+- **Odczyt tabeli wartości odżywczych**: zdjęcie lub plik z galerii → **odczyt przez AI** (zalecany, wymaga konfiguracji — patrz niżej) albo rozpoznanie na urządzeniu (tryb podstawowy, mało dokładny na zdjęciach z telefonu) → kcal, białko, tłuszcz, węglowodany, cukry, błonnik, sól; wykrywanie 100 g / 100 ml / porcji; polskie przecinki, „< 0,5 g”, mg, kJ→kcal, sód→sól. **Niepewne pola są oznaczone i nie da się zapisać produktu, dopóki ich nie potwierdzisz.** Wartości fizycznie niemożliwe (np. 9900 kcal albo 3000 g soli na 100 g) są odrzucane — pole zostaje puste do wpisania. Pole **masa netto opakowania** pozwala potem dodać „całe opakowanie” jednym dotknięciem.
 - **Baza fast food (Polska)** z mechanizmem weryfikacji źródeł i aktualizacji (szczegóły niżej).
 - **Historia**: edycja ilości, usuwanie, „dodaj ponownie”, kopiowanie produktu / posiłku / całego dnia na inny dzień.
 - **Własne produkty i posiłki** (zestawy produktów dodawane jednym dotknięciem).
@@ -48,6 +48,20 @@ Alternatywy: **Cloudflare Pages** (build command `npm run build:pwa`, output `di
 4. Przy pierwszym skanowaniu zezwól na dostęp do aparatu.
 
 Aktualizacje: każdy push do repozytorium = nowa wersja na Netlify; aplikacja pobierze ją przy następnym uruchomieniu z internetem.
+
+### Krok 3 (zalecany) — odczyt tabel przez AI
+
+Rozpoznawanie tekstu na telefonie (Tesseract) słabo radzi sobie ze zdjęciami opakowań: krzywo, cień, drobny druk. W naszym teście na realistycznych zdjęciach poprawnie odczytało prawie nic. Dokładny odczyt zapewnia model AI z obsługą obrazu (Claude). Zdjęcie trafia do niego przez funkcję serwerową na Twoim Netlify (`netlify/functions/scan-label.mts`).
+
+1. Utwórz konto na **https://console.anthropic.com** (to osobne konto od claude.ai), dodaj środki w *Billing* (minimum kilka USD) i utwórz klucz w *API keys*.
+2. W Netlify: *Project/Site configuration → Environment variables → Add a variable*:
+   - `ANTHROPIC_API_KEY` = Twój klucz (zaznacz jako secret),
+   - `KES_ACCESS_CODE` = dowolne hasło, np. `kes-7f3k9q` — bez niego obcy, którzy znajdą adres, mogliby zużywać Twoje środki,
+   - opcjonalnie `KES_SCAN_MODEL` — inny model (domyślnie `claude-opus-5-5`; tańszy np. `claude-haiku-5-5`).
+3. *Deploys → Trigger deploy → Deploy site* (zmienne działają po ponownym wdrożeniu).
+4. W aplikacji: *Ustawienia → Odczyt tabel przez AI* → wpisz to samo hasło → *Zapisz*. Status powinien pokazać „Włączony”, a w aparacie tabeli napis „Odczyt AI”.
+
+Koszt: jedno zdjęcie to zwykle ok. 1–3 tys. tokenów, czyli około 1–4 groszy na odczyt z domyślnym modelem. Prywatność: zdjęcie tabeli jest wysyłane jednorazowo do Anthropic i nie jest zapisywane ani na serwerze, ani w aplikacji. Gdy AI nie zadziała (brak internetu, błąd), aplikacja proponuje odczyt na telefonie albo ręczne wpisanie.
 
 **Gdzie są dane?** W pamięci aplikacji na telefonie (IndexedDB). Uwaga: usunięcie ikony z ekranu początkowego usuwa też dane PWA — dlatego w *Ustawienia → Kopia zapasowa* jest **Eksportuj** (plik JSON do Plików / iCloud Drive) i **Przywróć**.
 
@@ -198,16 +212,17 @@ node scripts/fastfood.mjs set kfc-zinger-max patch.json
 | Baza i historia | `repo.test.ts` | dodawanie/edycja/usuwanie, sumy dnia, kopiowanie dni i posiłków, ulubione, wyszukiwanie bez polskich znaków, synchronizacja fast food |
 | Parser OCR | `ocr.test.ts` | układy tabel, kJ/kcal, mg, sód, „<”, ramki, kolumna porcji, typowe pomyłki OCR |
 | OCR end-to-end | `ocr.e2e.test.ts` | prawdziwy silnik Tesseract + modele z PWA na obrazach tabel |
+| Odczyt AI | `labelAi.test.ts` | mapowanie odpowiedzi modelu, kJ↔kcal, sód→sól, niepewne pola, odrzucanie niemożliwych wartości, zgodność schematu |
 | Open Food Facts, kody | `off.test.ts` | mapowanie, EAN-13/EAN-8/UPC |
 | Fast food | `fastfood.test.ts` | walidacja, brak zmyślonych wartości, sezonowość |
-| UI (PWA) | `scripts/ui-smoke.cjs` | iPhone SE / 15 / 15 Pro Max, jasny/ciemny, onboarding → wyszukiwanie → produkt → porcja → bilans, kalendarz, kopiowanie dnia, posiłki, trwałość danych, eksport/przywracanie kopii, skan EAN-13 z kamery, OCR w PWA, offline |
+| UI (PWA) | `scripts/ui-smoke.cjs` | iPhone SE / 15 / 15 Pro Max, jasny/ciemny, onboarding → wyszukiwanie → produkt → porcja → bilans, kalendarz, kopiowanie dnia, posiłki, trwałość danych, eksport/przywracanie kopii, skan EAN-13 z kamery, OCR w PWA, odczyt AI (z symulowanym serwerem) → całe opakowanie, offline |
 
-**Czego nie dało się przetestować w środowisku budowy (zrób to na telefonie):** zapytania do Open Food Facts na żywo (sieć zablokowana; mapowanie odpowiedzi jest przetestowane jednostkowo), zachowanie w prawdziwym Safari na iOS (testy UI działały w Chromium), kompilacja natywnego modułu Swift.
+**Czego nie dało się przetestować w środowisku budowy (zrób to na telefonie):** zapytania do Open Food Facts na żywo (sieć zablokowana; mapowanie odpowiedzi jest przetestowane jednostkowo), zachowanie w prawdziwym Safari na iOS (testy UI działały w Chromium), kompilacja natywnego modułu Swift, **funkcja odczytu AI z prawdziwym kluczem API** (sprawdzona na symulowanym API — format zapytania i odpowiedzi; prawdziwy odczyt i czas odpowiedzi na Netlify wymagają Twojego klucza).
 
 ---
 
 ## 7. Prywatność
 
-Brak reklam, analityki i trackerów. Dane (historia, produkty, cele) są tylko na urządzeniu. Do internetu trafiają wyłącznie zapytania o produkty do Open Food Facts (wpisana nazwa lub kod kreskowy). Zdjęcia tabel są analizowane lokalnie; silniki OCR i skanera są serwowane z własnej domeny aplikacji (bez CDN).
+Brak reklam, analityki i trackerów. Dane (historia, produkty, cele) są tylko na urządzeniu. Do internetu trafiają wyłącznie zapytania o produkty do Open Food Facts (wpisana nazwa lub kod kreskowy). Zdjęcia tabel są analizowane lokalnie, a po włączeniu odczytu AI — wysyłane jednorazowo przez Twoją funkcję Netlify do Anthropic (bez zapisywania). Silniki OCR i skanera są serwowane z własnej domeny aplikacji (bez CDN).
 
 Dane produktów z Open Food Facts są dostępne na licencji ODbL.

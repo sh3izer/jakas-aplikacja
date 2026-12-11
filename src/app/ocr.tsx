@@ -1,8 +1,10 @@
 /**
- * Photo of a nutrition table → on-device OCR (Apple Vision) → parser →
- * review form. Nothing is saved until the user confirms on the next screen.
+ * Photo of a nutrition table → recognition → review form. Nothing is saved
+ * until the user confirms on the next screen.
+ *  - AI reading (PWA, when configured in Settings): server function + vision model;
+ *  - otherwise on-device OCR (Apple Vision natively, Tesseract in the PWA).
  */
-import React, { useRef, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Linking, Platform, StyleSheet, View } from 'react-native';
 import { CameraView, useCameraPermissions } from 'expo-camera';
 import * as ImagePicker from 'expo-image-picker';
@@ -11,12 +13,15 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { Button, IconButton, Press, T, tap } from '../components/ui';
 import { NUTRIENT_KEYS } from '../core/nutrition';
-import { parseNutritionTable } from '../core/ocr/parseNutritionTable';
+import { type ParsedTable, parseNutritionTable } from '../core/ocr/parseNutritionTable';
+import { tableFromAi } from '../core/ocr/labelAi';
 import { isOcrAvailable, ocrConfidenceThreshold, recognizeText } from '../../modules/nutrition-ocr';
+import { aiScanEnabledOnServer, aiScanSupported, scanLabelWithAi } from '../services/labelScan';
 import { setPendingOcr } from '../state/handoff';
+import { useSettings } from '../state/settings';
 import { radius, space, useTheme } from '../theme';
 
-type Phase = { kind: 'camera' } | { kind: 'working' } | { kind: 'failed'; message: string };
+type Phase = { kind: 'camera' } | { kind: 'working'; ai: boolean } | { kind: 'failed'; message: string; uri?: string; canLocal?: boolean };
 
 export default function Ocr() {
   const t = useTheme();
@@ -29,20 +34,48 @@ export default function Ocr() {
 
   const manual = () => router.replace({ pathname: '/product-form', params: { barcode: params.barcode ?? '', mode: params.mode ?? 'day', name: params.name ?? '' } });
 
-  const process = async (uri: string) => {
-    setPhase({ kind: 'working' });
+  const { settings } = useSettings();
+  const [aiReady, setAiReady] = useState(false);
+  useEffect(() => {
+    if (!aiScanSupported || !settings.aiScanCode) return;
+    let alive = true;
+    aiScanEnabledOnServer().then((ok) => alive && setAiReady(ok));
+    return () => {
+      alive = false;
+    };
+  }, [settings.aiScanCode]);
+  const useAi = aiScanSupported && !!settings.aiScanCode && aiReady;
+
+  const finish = (table: ParsedTable) => {
+    const found = NUTRIENT_KEYS.filter((k) => table.fields[k].value != null || table.fields[k].status === 'review').length;
+    if (found < 2) throw new Error('Nie rozpoznano tabeli wartości odżywczych. Spróbuj ponownie — tabela powinna wypełniać większość kadru.');
+    tap('success');
+    setPendingOcr({ table, barcode: params.barcode || undefined });
+    router.replace({ pathname: '/product-form', params: { ocr: '1', mode: params.mode ?? 'day', barcode: params.barcode ?? '', name: params.name ?? table.productName ?? '' } });
+  };
+
+  const processLocal = async (uri: string) => {
+    setPhase({ kind: 'working', ai: false });
     try {
       const lines = await recognizeText(uri);
       if (lines.length === 0) throw new Error('Na zdjęciu nie znaleziono tekstu. Zrób zdjęcie z bliska, prosto i przy dobrym świetle.');
-      const table = parseNutritionTable(lines, { lowConfidence: ocrConfidenceThreshold });
-      const found = NUTRIENT_KEYS.filter((k) => table.fields[k].value != null).length;
-      if (found < 2) throw new Error('Nie rozpoznano tabeli wartości odżywczych. Spróbuj ponownie — tabela powinna wypełniać większość kadru.');
-      tap('success');
-      setPendingOcr({ table, barcode: params.barcode || undefined });
-      router.replace({ pathname: '/product-form', params: { ocr: '1', mode: params.mode ?? 'day', barcode: params.barcode ?? '', name: params.name ?? '' } });
+      finish(parseNutritionTable(lines, { lowConfidence: ocrConfidenceThreshold }));
     } catch (e) {
       tap('warning');
       setPhase({ kind: 'failed', message: e instanceof Error ? e.message : 'Błąd rozpoznawania tekstu' });
+    }
+  };
+
+  const process = async (uri: string) => {
+    if (!useAi) return processLocal(uri);
+    setPhase({ kind: 'working', ai: true });
+    try {
+      const label = await scanLabelWithAi(uri, settings.aiScanCode);
+      if (!label.is_nutrition_label) throw new Error('Na zdjęciu nie widać tabeli wartości odżywczych. Spróbuj ponownie — z bliska i bez odblasków.');
+      finish(tableFromAi(label));
+    } catch (e) {
+      tap('warning');
+      setPhase({ kind: 'failed', message: e instanceof Error ? e.message : 'Błąd odczytu', uri, canLocal: isOcrAvailable });
     }
   };
 
@@ -83,7 +116,9 @@ export default function Ocr() {
         <Ionicons name="camera-outline" size={44} color={t.textMuted} />
         <T v="heading" style={{ marginTop: space(4), textAlign: 'center' }}>Potrzebny dostęp do aparatu</T>
         <T v="label" color={t.textMuted} style={{ textAlign: 'center', marginTop: space(2), lineHeight: 20 }}>
-          Zdjęcie tabeli jest analizowane wyłącznie na telefonie i nie jest nigdzie wysyłane.
+          {useAi
+            ? 'Zdjęcie tabeli zostanie wysłane do odczytu przez AI (Anthropic) i nie jest nigdzie przechowywane.'
+            : 'Zdjęcie tabeli jest analizowane wyłącznie na telefonie i nie jest nigdzie wysyłane.'}
         </T>
         <View style={{ alignSelf: 'stretch', gap: space(2), marginTop: space(6) }}>
           {permission.canAskAgain ? <Button title="Zezwól na aparat" onPress={requestPermission} /> : Platform.OS === 'web'
@@ -108,6 +143,14 @@ export default function Ocr() {
         <T v="label" color="#fff" style={{ marginTop: space(4), textAlign: 'center', paddingHorizontal: space(8) }}>
           Sfotografuj tabelę wartości odżywczych — prosto, z bliska, bez odblasków
         </T>
+        {Platform.OS === 'web' ? (
+          <View style={styles.mode}>
+            <Ionicons name={useAi ? 'sparkles' : 'warning-outline'} size={14} color="#fff" />
+            <T v="caption" color="#fff" style={{ marginLeft: 6, flexShrink: 1 }}>
+              {useAi ? 'Odczyt AI' : 'Tryb podstawowy — niska dokładność. Odczyt AI włączysz w Ustawieniach.'}
+            </T>
+          </View>
+        ) : null}
       </View>
 
       {phase.kind === 'camera' ? (
@@ -127,7 +170,7 @@ export default function Ocr() {
           {phase.kind === 'working' ? (
             <View style={{ flexDirection: 'row', alignItems: 'center', paddingVertical: space(4) }}>
               <ActivityIndicator />
-              <T v="label" style={{ marginLeft: space(3) }}>Rozpoznaję wartości…</T>
+              <T v="label" style={{ marginLeft: space(3) }}>{phase.ai ? 'Odczytuję tabelę (AI)…' : 'Rozpoznaję wartości…'}</T>
             </View>
           ) : (
             <>
@@ -135,6 +178,9 @@ export default function Ocr() {
               <T v="label" color={t.textMuted} style={{ marginTop: 6, lineHeight: 20 }}>{phase.message}</T>
               <View style={{ gap: space(2), marginTop: space(4) }}>
                 <Button title="Zrób zdjęcie ponownie" onPress={() => setPhase({ kind: 'camera' })} />
+                {phase.uri && phase.canLocal ? (
+                  <Button title="Odczytaj na telefonie (mniej dokładnie)" kind="secondary" onPress={() => processLocal(phase.uri!)} />
+                ) : null}
                 <Button title="Wpisz ręcznie" kind="secondary" onPress={manual} />
               </View>
             </>
@@ -154,5 +200,6 @@ const styles = StyleSheet.create({
   side: { width: 52, height: 52, borderRadius: 26, backgroundColor: 'rgba(0,0,0,0.45)', alignItems: 'center', justifyContent: 'center' },
   shutter: { width: 78, height: 78, borderRadius: 39, borderWidth: 4, borderColor: '#fff', alignItems: 'center', justifyContent: 'center' },
   shutterInner: { width: 62, height: 62, borderRadius: 31, backgroundColor: '#fff' },
+  mode: { flexDirection: 'row', alignItems: 'center', marginTop: space(3), marginHorizontal: space(8), backgroundColor: 'rgba(0,0,0,0.5)', borderRadius: radius.pill, paddingHorizontal: 12, paddingVertical: 6 },
   sheet: { position: 'absolute', left: 0, right: 0, bottom: 0, borderTopLeftRadius: radius.xl, borderTopRightRadius: radius.xl, padding: space(5) },
 });
