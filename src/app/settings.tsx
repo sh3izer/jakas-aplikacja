@@ -195,8 +195,8 @@ export default function SettingsScreen() {
                 </T>
               </View>
               <T v="caption" style={{ marginTop: 6, lineHeight: 18 }}>
-                Znacznie dokładniejszy niż odczyt na telefonie. Zdjęcie tabeli jest wysyłane do modelu AI firmy Anthropic przez Twój serwer (Netlify) i nie jest przechowywane. Odczytane wartości zawsze sprawdzasz przed zapisaniem.
-                {aiServer === false ? ' Konfiguracja: zmienne ANTHROPIC_API_KEY i KES_ACCESS_CODE w Netlify (instrukcja w README).' : ''}
+                Znacznie dokładniejszy niż odczyt na telefonie. Zdjęcie tabeli jest wysyłane przez Twój serwer (Netlify) do modelu AI — Google Gemini (darmowy) lub Anthropic Claude, zależnie od konfiguracji — i nie jest przechowywane w aplikacji ani na serwerze. W darmowym planie Gemini Google może wykorzystywać przesłane zdjęcia do ulepszania swoich usług. Odczytane wartości zawsze sprawdzasz przed zapisaniem.
+                {aiServer === false ? ' Konfiguracja: zmienne GEMINI_API_KEY (darmowy) lub ANTHROPIC_API_KEY oraz KES_ACCESS_CODE w Netlify (instrukcja w README).' : ''}
               </T>
               <View style={{ flexDirection: 'row', gap: space(2), marginTop: space(3), alignItems: 'flex-end' }}>
                 <Field containerStyle={{ flex: 1 }} label="Kod dostępu" value={aiCode} onChangeText={setAiCode} secureTextEntry autoCapitalize="none" autoCorrect={false} placeholder="KES_ACCESS_CODE" />
@@ -237,7 +237,7 @@ export default function SettingsScreen() {
         <SectionTitle>Prywatność</SectionTitle>
         <View style={[styles.card, { backgroundColor: t.surface, borderColor: t.border }]}>
           <T v="caption" style={{ lineHeight: 18 }}>
-            Wszystkie dane (historia, produkty, cele) są przechowywane wyłącznie na tym urządzeniu. Brak reklam, analityki i trackerów. Do internetu wysyłane są jedynie zapytania o produkty do Open Food Facts (nazwa lub kod kreskowy). Zdjęcia tabel są analizowane na telefonie, a przy włączonym odczycie AI — wysyłane jednorazowo do modelu AI (Anthropic).
+            Wszystkie dane (historia, produkty, cele) są przechowywane wyłącznie na tym urządzeniu. Brak reklam, analityki i trackerów. Do internetu wysyłane są jedynie zapytania o produkty do Open Food Facts (nazwa lub kod kreskowy). Zdjęcia tabel są analizowane na telefonie, a przy włączonym odczycie AI — wysyłane jednorazowo do modelu AI (Google lub Anthropic).
           </T>
         </View>
         <T v="caption" color={t.textFaint} style={{ textAlign: 'center', marginTop: space(6) }}>

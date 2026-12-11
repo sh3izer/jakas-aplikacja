@@ -118,7 +118,7 @@ export default function Ocr() {
         <T v="heading" style={{ marginTop: space(4), textAlign: 'center' }}>Potrzebny dostęp do aparatu</T>
         <T v="label" color={t.textMuted} style={{ textAlign: 'center', marginTop: space(2), lineHeight: 20 }}>
           {useAi
-            ? 'Zdjęcie tabeli zostanie wysłane do odczytu przez AI (Anthropic) i nie jest nigdzie przechowywane.'
+            ? 'Zdjęcie tabeli zostanie wysłane do odczytu przez model AI (Google lub Anthropic) i nie jest przechowywane w aplikacji.'
             : 'Zdjęcie tabeli jest analizowane wyłącznie na telefonie i nie jest nigdzie wysyłane.'}
         </T>
         <View style={{ alignSelf: 'stretch', gap: space(2), marginTop: space(6) }}>

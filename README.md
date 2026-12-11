@@ -57,19 +57,24 @@ Aktualizacje: każdy push do repozytorium = nowa wersja na Netlify; aplikacja po
 
 Aplikacja rozpoznaje trzy układy wklejonego tekstu: wierszami („Tłuszcz 6,5 g 2,0 g”), komórka po komórce oraz kolumnami (najpierw nazwy, potem liczby). W układzie kolumnowym dopasowanie jest zgadywane po kolejności, więc wszystkie wartości trzeba potwierdzić. Jak przy każdym odczycie obowiązują te same zabezpieczenia: niemożliwe wartości są odrzucane, a niepewne trzeba potwierdzić.
 
-### Krok 3 (opcjonalny, płatny) — odczyt tabel przez AI
+### Krok 3 (zalecany) — odczyt tabel ze zdjęcia przez AI
 
-Rozpoznawanie tekstu na telefonie (Tesseract) słabo radzi sobie ze zdjęciami opakowań: krzywo, cień, drobny druk. W naszym teście na realistycznych zdjęciach poprawnie odczytało prawie nic. Dokładny odczyt zapewnia model AI z obsługą obrazu (Claude). Zdjęcie trafia do niego przez funkcję serwerową na Twoim Netlify (`netlify/functions/scan-label.mts`).
+Rozpoznawanie tekstu na telefonie (Tesseract) słabo radzi sobie ze zdjęciami opakowań: krzywo, cień, drobny druk. W naszym teście na realistycznych zdjęciach poprawnie odczytało prawie nic. Dokładny odczyt zapewnia model AI z obsługą obrazu. Zdjęcie trafia do niego przez funkcję serwerową na Twoim Netlify (`netlify/functions/scan-label.mts`). Do wyboru:
 
-1. Utwórz konto na **https://console.anthropic.com** (to osobne konto od claude.ai), dodaj środki w *Billing* (minimum kilka USD) i utwórz klucz w *API keys*.
-2. W Netlify: *Project/Site configuration → Environment variables → Add a variable*:
-   - `ANTHROPIC_API_KEY` = Twój klucz (zaznacz jako secret),
-   - `KES_ACCESS_CODE` = dowolne hasło, np. `kes-7f3k9q` — bez niego obcy, którzy znajdą adres, mogliby zużywać Twoje środki,
-   - opcjonalnie `KES_SCAN_MODEL` — inny model (domyślnie `claude-opus-5-5`; tańszy np. `claude-haiku-5-5`).
-3. *Deploys → Trigger deploy → Deploy site* (zmienne działają po ponownym wdrożeniu).
-4. W aplikacji: *Ustawienia → Odczyt tabel przez AI* → wpisz to samo hasło → *Zapisz*. Status powinien pokazać „Włączony”, a w aparacie tabeli napis „Odczyt AI”.
+**A. Google Gemini — za darmo (darmowy limit, bez karty)**
+1. Wejdź na **https://aistudio.google.com**, zaloguj się kontem Google → **Get API key** → **Create API key** → skopiuj.
+2. W Netlify: *Settings / Site configuration → Environment variables → Add a variable*:
+   - `GEMINI_API_KEY` = skopiowany klucz,
+   - `KES_ACCESS_CODE` = dowolne hasło, np. `kes-7f3k9q` (bez niego obcy, którzy znajdą adres, mogliby zużywać Twój limit).
+3. Opublikuj ponownie (*Deploys → Trigger deploy*), bo zmienne działają dopiero po wdrożeniu.
+4. W aplikacji: *Ustawienia → Odczyt tabel przez AI* → wpisz to samo hasło → *Zapisz*.
 
-Koszt: jedno zdjęcie to zwykle ok. 1–3 tys. tokenów, czyli około 1–4 groszy na odczyt z domyślnym modelem. Prywatność: zdjęcie tabeli jest wysyłane jednorazowo do Anthropic i nie jest zapisywane ani na serwerze, ani w aplikacji. Gdy AI nie zadziała (brak internetu, błąd), aplikacja proponuje odczyt na telefonie albo ręczne wpisanie.
+Darmowy plan ma dzienny limit zapytań (z zapasem na prywatne użycie). **Prywatność:** w darmowym planie Google może wykorzystywać przesłane treści (tu: zdjęcia tabel) do ulepszania swoich usług. Model wybierany jest automatycznie (najnowszy „flash”); można go wymusić zmienną `GEMINI_MODEL`.
+
+**B. Anthropic Claude — płatny (ok. 1–4 grosze za zdjęcie)**
+Zamiast `GEMINI_API_KEY` ustaw `ANTHROPIC_API_KEY` (klucz z **https://console.anthropic.com**, wymaga doładowania konta). Opcjonalnie `KES_SCAN_MODEL` (domyślnie `claude-opus-5-5`). Jeśli ustawione są oba klucze, używany jest Claude.
+
+W obu przypadkach zdjęcie nie jest zapisywane ani na serwerze, ani w aplikacji, a odczytane wartości zawsze sprawdzasz przed zapisaniem. Gdy AI nie zadziała (brak internetu, limit, błąd), aplikacja proponuje odczyt na telefonie, wklejenie tekstu albo ręczne wpisanie.
 
 **Gdzie są dane?** W pamięci aplikacji na telefonie (IndexedDB). Uwaga: usunięcie ikony z ekranu początkowego usuwa też dane PWA — dlatego w *Ustawienia → Kopia zapasowa* jest **Eksportuj** (plik JSON do Plików / iCloud Drive) i **Przywróć**.
 
@@ -226,12 +231,12 @@ node scripts/fastfood.mjs set kfc-zinger-max patch.json
 | Fast food | `fastfood.test.ts` | walidacja, brak zmyślonych wartości, sezonowość |
 | UI (PWA) | `scripts/ui-smoke.cjs` | iPhone SE / 15 / 15 Pro Max, jasny/ciemny, onboarding → wyszukiwanie → produkt → porcja → bilans, kalendarz, kopiowanie dnia, posiłki, trwałość danych, eksport/przywracanie kopii, skan EAN-13 z kamery, OCR w PWA, odczyt AI (z symulowanym serwerem) → całe opakowanie, wklejanie tabeli, offline |
 
-**Czego nie dało się przetestować w środowisku budowy (zrób to na telefonie):** zapytania do Open Food Facts na żywo (sieć zablokowana; mapowanie odpowiedzi jest przetestowane jednostkowo), zachowanie w prawdziwym Safari na iOS (testy UI działały w Chromium), kompilacja natywnego modułu Swift, **Live Text na iPhonie** (kolejność, w jakiej iOS wkleja tekst tabeli — parser obsługuje trzy warianty, ale prawdziwy tekst z iPhone'a nie był testowany), **funkcja odczytu AI z prawdziwym kluczem API** (sprawdzona na symulowanym API — format zapytania i odpowiedzi; prawdziwy odczyt i czas odpowiedzi na Netlify wymagają Twojego klucza).
+**Czego nie dało się przetestować w środowisku budowy (zrób to na telefonie):** zapytania do Open Food Facts na żywo (sieć zablokowana; mapowanie odpowiedzi jest przetestowane jednostkowo), zachowanie w prawdziwym Safari na iOS (testy UI działały w Chromium), kompilacja natywnego modułu Swift, **Live Text na iPhonie** (kolejność, w jakiej iOS wkleja tekst tabeli — parser obsługuje trzy warianty, ale prawdziwy tekst z iPhone'a nie był testowany), **funkcja odczytu AI z prawdziwym kluczem** (Gemini i Claude sprawdzone na symulowanych API — format zapytania i odpowiedzi; prawdziwy odczyt i czas odpowiedzi na Netlify wymagają Twojego klucza).
 
 ---
 
 ## 7. Prywatność
 
-Brak reklam, analityki i trackerów. Dane (historia, produkty, cele) są tylko na urządzeniu. Do internetu trafiają wyłącznie zapytania o produkty do Open Food Facts (wpisana nazwa lub kod kreskowy). Zdjęcia tabel są analizowane lokalnie, a po włączeniu odczytu AI — wysyłane jednorazowo przez Twoją funkcję Netlify do Anthropic (bez zapisywania). Silniki OCR i skanera są serwowane z własnej domeny aplikacji (bez CDN).
+Brak reklam, analityki i trackerów. Dane (historia, produkty, cele) są tylko na urządzeniu. Do internetu trafiają wyłącznie zapytania o produkty do Open Food Facts (wpisana nazwa lub kod kreskowy). Zdjęcia tabel są analizowane lokalnie, a po włączeniu odczytu AI — wysyłane jednorazowo przez Twoją funkcję Netlify do wybranego dostawcy AI — Google Gemini lub Anthropic (bez zapisywania w aplikacji ani na serwerze; w darmowym planie Gemini Google może używać przesłanych treści do ulepszania usług). Silniki OCR i skanera są serwowane z własnej domeny aplikacji (bez CDN).
 
 Dane produktów z Open Food Facts są dostępne na licencji ODbL.
