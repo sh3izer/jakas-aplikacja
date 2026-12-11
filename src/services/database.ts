@@ -43,3 +43,6 @@ export function getRepo(): Promise<Repo> {
   }
   return repoPromise;
 }
+
+/** Native SQLite writes synchronously to disk; nothing to flush. */
+export async function flushDatabase(): Promise<void> {}

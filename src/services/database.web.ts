@@ -1,5 +1,5 @@
 /**
- * Web / PWA database. SQLite compiled to JavaScript (sql.js) runs the same
+ * Web / PWA database. SQLite compiled to WebAssembly (sql.js) runs the same
  * migrations and repository as the iOS app. The whole database file is
  * persisted to IndexedDB after every write (debounced) and when the page is
  * hidden, so data survives reloads and works fully offline.
@@ -8,8 +8,9 @@ import { Repo } from '../db/repo';
 import { migrate, type Db, type SqlValue } from '../db/schema';
 import bundledCatalog from '../../data/fastfood/pl.json';
 import { validateCatalog, type FastFoodCatalog } from '../core/fastfood/validate';
-// eslint-disable-next-line @typescript-eslint/no-var-requires
-const initSqlJs = require('sql.js/dist/sql-asm.js');
+import { assetUrl } from './webBase';
+// eslint-disable-next-line @typescript-eslint/no-require-imports -- browser build of sql.js has no typed ESM entry
+const initSqlJs = require('sql.js/dist/sql-wasm-browser.js');
 
 const IDB_NAME = 'kes';
 const IDB_STORE = 'db';
@@ -46,9 +47,16 @@ async function saveBytes(bytes: Uint8Array): Promise<void> {
 }
 
 let repoPromise: Promise<Repo> | null = null;
+let flushNow: (() => Promise<void>) | null = null;
+
+/** Writes pending changes to IndexedDB and resolves once they are stored. */
+export async function flushDatabase(): Promise<void> {
+  if (repoPromise) await repoPromise;
+  await flushNow?.();
+}
 
 async function init(): Promise<Repo> {
-  const SQL = await initSqlJs();
+  const SQL = await initSqlJs({ locateFile: (file: string) => assetUrl(`sqljs/${file}`) });
   let stored: Uint8Array | null = null;
   try {
     stored = await loadBytes();
@@ -75,6 +83,12 @@ async function init(): Promise<Repo> {
     dirty = true;
     if (timer) clearTimeout(timer);
     timer = setTimeout(flush, 250);
+  };
+  flushNow = async () => {
+    if (timer) clearTimeout(timer);
+    timer = null;
+    dirty = false;
+    await saveBytes(sdb.export());
   };
   if (typeof document !== 'undefined') {
     document.addEventListener('visibilitychange', () => document.visibilityState === 'hidden' && flush());

@@ -27,14 +27,16 @@
     "react-native-svg": "15.16.0",
     "react-native-web": "~0.21.4",
     "react-native-worklets": "0.13.0",
+    "sql.js": "^1.17.0",
     "tesseract.js": "^7.0.0"
   },
   "devDependencies": {
     "@types/jest": "^30.0.0",
     "@types/react": "~19.3.0",
+    "eslint": "^9.0.0",
+    "eslint-config-expo": "~58.0.4",
     "jest": "^30.5.2",
     "jest-expo": "~58.0.16",
-    "sql.js": "^1.17.0",
     "typescript": "~6.0.3"
   },
   "scripts": {
@@ -48,7 +50,9 @@
     "fastfood:stale": "node scripts/fastfood.mjs stale",
     "build:pwa": "node scripts/build-pwa.cjs",
     "test:ui": "node scripts/ui-smoke.cjs",
-    "assets": "node scripts/render-assets.cjs"
+    "assets": "node scripts/render-assets.cjs",
+    "preview": "node scripts/serve-dist.cjs dist 8080",
+    "lint": "expo lint"
   },
   "private": true,
   "jest": {

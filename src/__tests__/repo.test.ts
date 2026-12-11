@@ -183,3 +183,23 @@ describe('settings & fast food sync', () => {
     expect(await repo.getSetting('fastfood.version')).toBe(3);
   });
 });
+
+describe('backup', () => {
+  it('round-trips all data and rejects foreign files', async () => {
+    const a = await setup();
+    await a.upsertProduct(product());
+    await a.addEntry({ day: '2026-12-11', product: product(), quantity: 150 });
+    await a.saveMeal({ name: 'M', items: [{ productId: 'p1', quantity: 10, servingLabel: null, servingCount: null }] });
+    await a.setSetting('app.settings', { onboarded: true });
+    const file = JSON.parse(JSON.stringify(await a.exportAll()));
+    const b = await setup();
+    await b.addEntry({ day: '2026-01-01', product: product(), quantity: 1 });
+    expect(await b.importAll(file)).toEqual({ entries: 1, products: 1 });
+    expect(await b.entriesForDay('2026-01-01')).toEqual([]);
+    expect(entryNutrients((await b.entriesForDay('2026-12-11'))[0]).kcal).toBe(525);
+    expect((await b.listMeals())[0].items[0].product?.name).toBe('Ryż basmati');
+    expect(await b.getSetting('app.settings')).toEqual({ onboarded: true });
+    await expect(b.importAll({ foo: 1 })).rejects.toThrow(/kopii/);
+    expect(await b.entriesForDay('2026-12-11')).toHaveLength(1); // untouched after a rejected import
+  });
+});

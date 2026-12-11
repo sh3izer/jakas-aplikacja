@@ -1,7 +1,7 @@
 /** Adapter: Node's built-in sqlite -> the app's Db interface (tests only). */
-// eslint-disable-next-line @typescript-eslint/no-var-requires
-const { DatabaseSync } = require('node:sqlite');
 import type { Db, SqlValue } from '../../db/schema';
+// eslint-disable-next-line @typescript-eslint/no-require-imports -- node:sqlite is loaded lazily by jest
+const { DatabaseSync } = require('node:sqlite');
 
 export function createTestDb(): Db {
   const db = new DatabaseSync(':memory:');

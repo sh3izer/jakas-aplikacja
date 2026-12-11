@@ -20,4 +20,5 @@ coverage/
 public/ocr/core/
 public/ocr/worker.min.js
 public/zxing/
+public/sqljs/
 dist/

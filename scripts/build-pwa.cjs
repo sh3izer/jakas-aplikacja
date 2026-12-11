@@ -32,6 +32,7 @@ for (const f of fs.readdirSync(nm('tesseract.js-core'))) {
 }
 const zxing = require.resolve('zxing-wasm/reader/zxing_reader.wasm', { paths: [nm('barcode-detector')] });
 copy(zxing, path.join(pub, 'zxing/zxing_reader.wasm'));
+copy(nm('sql.js/dist/sql-wasm-browser.wasm'), path.join(pub, 'sqljs/sql-wasm-browser.wasm'));
 for (const l of ['pol', 'eng']) {
   if (!fs.existsSync(path.join(pub, `ocr/lang/${l}.traineddata`))) throw new Error(`missing public/ocr/lang/${l}.traineddata`);
 }

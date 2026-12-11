@@ -157,6 +157,33 @@ function assert(cond, msg) {
         assert(await page.getByText('1215').count() > 0, 'scanned 100 g x 60 kcal added: 1275 - 60 = 1215');
       }
 
+      // Backup: export downloads a JSON file, restore brings the same data back.
+      await page.getByLabel('Ustawienia').click();
+      const [download] = await Promise.all([page.waitForEvent('download'), page.getByLabel('Eksportuj').click()]);
+      const backupPath = `${outDir}/${d.name}-backup.json`;
+      await download.saveAs(backupPath);
+      const backup = JSON.parse(fs.readFileSync(backupPath, 'utf8'));
+      assert(backup.app === 'kes' && backup.tables.entries.length >= 4, 'backup contains entries');
+      const [chooser] = await Promise.all([page.waitForEvent('filechooser'), page.getByLabel('Przywróć').first().click()]);
+      await chooser.setFiles(backupPath);
+      await page.getByLabel('Przywróć').last().click(); // confirm dialog
+      await page.getByTestId('add-button').waitFor({ timeout: 20000 });
+      await page.waitForTimeout(800);
+      assert(await page.getByText(fakeCamera ? '1215' : '1275').count() > 0, 'data intact after restore');
+
+      // Offline: the service worker serves the app shell, data comes from IndexedDB.
+      await page.evaluate(() => navigator.serviceWorker && navigator.serviceWorker.ready);
+      await ctx.setOffline(true);
+      await page.reload();
+      await page.getByTestId('add-button').waitFor({ timeout: 20000 });
+      await page.waitForTimeout(800);
+      assert(await page.getByText(fakeCamera ? '1215' : '1275').count() > 0, 'app + data available offline');
+      await page.getByTestId('add-button').click();
+      await page.getByTestId('search-input').fill('zinger');
+      await page.locator('text=Zinger Max >> visible=true').first().waitFor({ timeout: 5000 });
+      await page.goBack();
+      await ctx.setOffline(false);
+
       await page.emulateMedia({ colorScheme: 'dark' });
       await page.waitForTimeout(500);
       await shot('10-home-dark');

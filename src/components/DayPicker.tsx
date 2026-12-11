@@ -23,12 +23,17 @@ export function DayPicker({ day, onChange, markedDays, onMonthChange }: {
   const today = todayKey();
   const [open, setOpen] = useState(false);
   const [month, setMonth] = useState(day);
+  const [shownDay, setShownDay] = useState(day);
+  if (shownDay !== day) {
+    // Selected day changed from outside: show its month (state adjusted during render).
+    setShownDay(day);
+    setMonth(day);
+  }
   const progress = useSharedValue(0);
 
   useEffect(() => {
     progress.value = withTiming(open ? 1 : 0, { duration: 320, easing: Easing.bezier(0.2, 0.9, 0.1, 1) });
   }, [open, progress]);
-  useEffect(() => setMonth(day), [day]);
   useEffect(() => onMonthChange?.(month), [month, onMonthChange]);
 
   const calStyle = useAnimatedStyle(() => ({

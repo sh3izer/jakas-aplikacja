@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React from 'react';
 import { View } from 'react-native';
 import { formatNumber, parseDecimal } from '../core/nutrition';
 import type { Goals } from '../state/settings';

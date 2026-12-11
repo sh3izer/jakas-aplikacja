@@ -14,7 +14,6 @@ import {
   BasisUnit, NUTRIENT_KEYS, NUTRIENT_LABELS, NUTRIENT_UNITS, NutrientKey, Nutrients, defaultReferenceAmount, emptyNutrients,
   formatNumber, parseDecimal, validateReference,
 } from '../core/nutrition';
-import type { FieldStatus } from '../core/ocr/parseNutritionTable';
 import type { Product } from '../core/types';
 import { newId } from '../core/types';
 import { getRepo } from '../services/database';

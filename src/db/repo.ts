@@ -12,6 +12,14 @@ import type { Db, SqlValue } from './schema';
 
 type Row = Record<string, any>;
 
+const BACKUP_TABLES = ['products', 'meals', 'meal_items', 'entries', 'settings'] as const;
+export interface BackupFile {
+  app: 'kes';
+  format: 1;
+  exportedAt: string;
+  tables: Record<string, Row[]>;
+}
+
 const nutrientCols = NUTRIENT_KEYS.join(', ');
 
 function rowNutrients(r: Row): Nutrients {
@@ -372,6 +380,36 @@ export class Repo {
 
   async setSetting(key: string, value: unknown): Promise<void> {
     await this.db.runAsync('INSERT INTO settings (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value', [key, JSON.stringify(value)]);
+  }
+
+  // ------------------------------------------------------------------ backup
+
+  /** Full export of user data (all tables) as plain JSON. */
+  async exportAll(): Promise<BackupFile> {
+    const tables: BackupFile['tables'] = {};
+    for (const t of BACKUP_TABLES) tables[t] = await this.db.getAllAsync<Row>(`SELECT * FROM ${t}`);
+    return { app: 'kes', format: 1, exportedAt: new Date().toISOString(), tables };
+  }
+
+  /** Replaces all data with a backup. Validated before anything is deleted. */
+  async importAll(data: unknown): Promise<{ entries: number; products: number }> {
+    const b = data as BackupFile;
+    if (!b || b.app !== 'kes' || b.format !== 1 || typeof b.tables !== 'object') throw new Error('To nie jest plik kopii zapasowej aplikacji Kęs');
+    for (const t of BACKUP_TABLES) if (!Array.isArray(b.tables[t])) throw new Error(`Uszkodzona kopia: brak tabeli ${t}`);
+    await this.db.withTransactionAsync(async () => {
+      for (const t of [...BACKUP_TABLES].reverse()) await this.db.runAsync(`DELETE FROM ${t}`);
+      for (const t of BACKUP_TABLES) {
+        for (const row of b.tables[t] ?? []) {
+          const cols = Object.keys(row).filter((c) => /^[a-z_]+$/.test(c));
+          if (!cols.length) continue;
+          await this.db.runAsync(
+            `INSERT INTO ${t} (${cols.join(', ')}) VALUES (${cols.map(() => '?').join(', ')})`,
+            cols.map((c) => (row[c] === undefined ? null : (row[c] as SqlValue))),
+          );
+        }
+      }
+    });
+    return { entries: b.tables.entries?.length ?? 0, products: b.tables.products?.length ?? 0 };
   }
 
   // ---------------------------------------------------------------- fast food

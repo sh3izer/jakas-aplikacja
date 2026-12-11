@@ -27,9 +27,7 @@ export default function Add() {
   const version = useDataVersion();
   const [q, setQ] = useState('');
   const [local, setLocal] = useState<Product[]>([]);
-  const [online, setOnline] = useState<Product[]>([]);
-  const [onlineState, setOnlineState] = useState<'idle' | 'loading' | 'error' | 'done'>('idle');
-  const [onlineError, setOnlineError] = useState<string | null>(null);
+  const [onlineResult, setOnlineResult] = useState<{ q: string; items: Product[]; error: string | null } | null>(null);
   const [favorites, setFavorites] = useState<Product[]>([]);
   const [recent, setRecent] = useState<Product[]>([]);
   const reqId = useRef(0);
@@ -54,30 +52,27 @@ export default function Add() {
   }, [q, version]);
 
   // Online search: debounced, cancellable, errors shown but never blocking.
+  // State is set only from async callbacks; idle/loading are derived from the query.
   useEffect(() => {
     const id = ++reqId.current;
-    setOnline([]);
-    setOnlineError(null);
-    if (q.trim().length < 3) {
-      setOnlineState('idle');
-      return;
-    }
-    setOnlineState('loading');
+    if (q.trim().length < 3) return;
     const h = setTimeout(() => {
       searchOff(q)
-        .then((res) => {
-          if (id !== reqId.current) return;
-          setOnline(res);
-          setOnlineState('done');
+        .then((items) => {
+          if (id === reqId.current) setOnlineResult({ q, items, error: null });
         })
         .catch((e) => {
           if (id !== reqId.current) return;
-          setOnlineState('error');
-          setOnlineError(e instanceof OffError ? e.message : 'Nie udało się przeszukać Open Food Facts');
+          setOnlineResult({ q, items: [], error: e instanceof OffError ? e.message : 'Nie udało się przeszukać Open Food Facts' });
         });
     }, 450);
     return () => clearTimeout(h);
   }, [q]);
+  const current = q.trim().length >= 3 && onlineResult?.q === q ? onlineResult : null;
+  const onlineState: 'idle' | 'loading' | 'error' | 'done' =
+    q.trim().length < 3 ? 'idle' : !current ? 'loading' : current.error ? 'error' : 'done';
+  const online = current?.items ?? [];
+  const onlineError = current?.error ?? null;
 
   const open = (p: Product) => {
     Keyboard.dismiss();

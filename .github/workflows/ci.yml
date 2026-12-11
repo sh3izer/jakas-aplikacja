@@ -15,3 +15,4 @@ jobs:
       - run: npx tsc --noEmit
       - run: npx jest --ci
       - run: node scripts/fastfood.mjs validate
+      - run: npm run build:pwa

@@ -64,8 +64,8 @@ export function Press({ onPress, onLongPress, style, children, disabled, haptic 
       accessibilityState={{ disabled }}
       disabled={disabled}
       hitSlop={hitSlop}
-      onPressIn={() => (s.value = withSpring(0.97, { damping: 20, stiffness: 400 }))}
-      onPressOut={() => (s.value = withSpring(1, { damping: 15, stiffness: 300 }))}
+      onPressIn={() => s.set(withSpring(0.97, { damping: 20, stiffness: 400 }))}
+      onPressOut={() => s.set(withSpring(1, { damping: 15, stiffness: 300 }))}
       onPress={() => {
         if (haptic) tap();
         onPress?.();

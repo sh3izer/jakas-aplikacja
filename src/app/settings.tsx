@@ -6,10 +6,12 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { GoalsForm, draftToGoals, goalsToDraft } from '../components/GoalsForm';
 import { MACRO_LABELS } from '../components/Summary';
-import { alert } from '../components/actions';
+import { alert, confirm } from '../components/actions';
 import { Button, Chip, Divider, Notice, Press, SectionTitle, SheetHeader, T, tap } from '../components/ui';
-import { getRepo } from '../services/database';
+import { flushDatabase, getRepo } from '../services/database';
 import { catalogUrl, checkFastFoodUpdates } from '../services/fastFoodUpdates';
+import { backupSupported, pickBackupFile, reloadApp, saveBackupFile } from '../services/backupFile';
+import { todayKey } from '../core/dates';
 import { MACRO_PALETTE, MacroKey, SECTION_LABELS, useSettings } from '../state/settings';
 import { notifyDataChanged } from '../state/store';
 import { radius, space, useTheme } from '../theme';
@@ -53,6 +55,35 @@ export default function SettingsScreen() {
       alert('Zaktualizowano bazę', `Wersja ${r.version}: ${r.inserted} nowych, ${r.updated} zmienionych.`);
     } else if (r.status === 'up-to-date') alert('Baza aktualna', `Wersja ${r.version}`);
     else if (r.status === 'error') alert('Nie udało się sprawdzić', r.message);
+  };
+
+  const exportBackup = async () => {
+    try {
+      const data = await (await getRepo()).exportAll();
+      await saveBackupFile(JSON.stringify(data), `kes-kopia-${todayKey()}.json`);
+    } catch (e) {
+      alert('Nie udało się wyeksportować', e instanceof Error ? e.message : String(e));
+    }
+  };
+
+  const importBackup = async () => {
+    const text = await pickBackupFile();
+    if (!text) return;
+    let data: unknown;
+    try {
+      data = JSON.parse(text);
+    } catch {
+      return alert('Nieprawidłowy plik', 'Wybierz plik kopii zapasowej (.json) z aplikacji Kęs.');
+    }
+    confirm('Przywrócić kopię?', 'Obecne dane na tym urządzeniu zostaną zastąpione danymi z pliku.', 'Przywróć', async () => {
+      try {
+        await (await getRepo()).importAll(data);
+        await flushDatabase();
+        reloadApp();
+      } catch (e) {
+        alert('Nie udało się przywrócić', e instanceof Error ? e.message : String(e));
+      }
+    });
   };
 
   return (
@@ -128,6 +159,21 @@ export default function SettingsScreen() {
             <Ionicons name="chevron-forward" size={18} color={t.textMuted} />
           </Press>
         </View>
+
+        {backupSupported ? (
+          <>
+            <SectionTitle>Kopia zapasowa</SectionTitle>
+            <View style={[styles.card, { backgroundColor: t.surface, borderColor: t.border }]}>
+              <T v="caption" style={{ lineHeight: 18 }}>
+                Dane są tylko na tym telefonie. Usunięcie ikony aplikacji z ekranu początkowego usuwa też dane — rób co jakiś czas kopię (np. do Plików / iCloud Drive).
+              </T>
+              <View style={{ flexDirection: 'row', gap: space(2), marginTop: space(4) }}>
+                <Button style={{ flex: 1 }} title="Eksportuj" icon="share-outline" kind="secondary" onPress={exportBackup} />
+                <Button style={{ flex: 1 }} title="Przywróć" icon="download-outline" kind="secondary" onPress={importBackup} />
+              </View>
+            </View>
+          </>
+        ) : null}
 
         <SectionTitle>Baza fast food (Polska)</SectionTitle>
         <View style={[styles.card, { backgroundColor: t.surface, borderColor: t.border }]}>
