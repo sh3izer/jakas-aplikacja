@@ -97,6 +97,7 @@ export default function Add() {
   const actions: { icon: IconName; label: string; onPress: () => void }[] = [
     { icon: 'barcode-outline', label: 'Kod kreskowy', onPress: () => router.push({ pathname: '/scan', params: { mode: forMeal ? 'meal' : 'day' } }) },
     { icon: 'scan-outline', label: 'Tabela (OCR)', onPress: () => router.push({ pathname: '/ocr', params: { mode: forMeal ? 'meal' : 'day' } }) },
+    { icon: 'clipboard-outline', label: 'Wklej tabelę', onPress: () => router.push({ pathname: '/paste-table', params: { mode: forMeal ? 'meal' : 'day' } }) },
     { icon: 'create-outline', label: 'Własny produkt', onPress: () => router.push({ pathname: '/product-form', params: { mode: forMeal ? 'meal' : 'day' } }) },
     ...(!forMeal ? [{ icon: 'restaurant-outline' as IconName, label: 'Posiłki', onPress: () => router.push('/meals') }] : []),
   ];

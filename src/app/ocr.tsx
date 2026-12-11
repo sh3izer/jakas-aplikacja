@@ -32,6 +32,7 @@ export default function Ocr() {
   const [torch, setTorch] = useState(false);
   const camera = useRef<CameraView>(null);
 
+  const pasteText = () => router.replace({ pathname: '/paste-table', params: { barcode: params.barcode ?? '', mode: params.mode ?? 'day', name: params.name ?? '' } });
   const manual = () => router.replace({ pathname: '/product-form', params: { barcode: params.barcode ?? '', mode: params.mode ?? 'day', name: params.name ?? '' } });
 
   const { settings } = useSettings();
@@ -138,7 +139,7 @@ export default function Ocr() {
         <IconButton icon="close" label="Zamknij" onPress={() => router.back()} bg="rgba(0,0,0,0.45)" color="#fff" />
         <IconButton icon={torch ? 'flash' : 'flash-outline'} label="Latarka" onPress={() => setTorch((x) => !x)} bg="rgba(0,0,0,0.45)" color="#fff" />
       </View>
-      <View style={styles.guideWrap} pointerEvents="none">
+      <View style={styles.guideWrap} pointerEvents="box-none">
         <View style={styles.guide} />
         <T v="label" color="#fff" style={{ marginTop: space(4), textAlign: 'center', paddingHorizontal: space(8) }}>
           Sfotografuj tabelę wartości odżywczych — prosto, z bliska, bez odblasków
@@ -147,9 +148,15 @@ export default function Ocr() {
           <View style={styles.mode}>
             <Ionicons name={useAi ? 'sparkles' : 'warning-outline'} size={14} color="#fff" />
             <T v="caption" color="#fff" style={{ marginLeft: 6, flexShrink: 1 }}>
-              {useAi ? 'Odczyt AI' : 'Tryb podstawowy — niska dokładność. Odczyt AI włączysz w Ustawieniach.'}
+              {useAi ? 'Odczyt AI' : 'Tryb podstawowy — niska dokładność.'}
             </T>
           </View>
+        ) : null}
+        {Platform.OS === 'web' && !useAi ? (
+          <Press onPress={pasteText} style={[styles.mode, { backgroundColor: 'rgba(255,255,255,0.92)' }]} accessibilityLabel="Dokładniej: wklej tekst z Live Text">
+            <Ionicons name="clipboard-outline" size={14} color="#111" />
+            <T v="caption" color="#111" style={{ marginLeft: 6 }}>Dokładniej i za darmo: wklej tekst (Live Text)</T>
+          </Press>
         ) : null}
       </View>
 
@@ -181,6 +188,7 @@ export default function Ocr() {
                 {phase.uri && phase.canLocal ? (
                   <Button title="Odczytaj na telefonie (mniej dokładnie)" kind="secondary" onPress={() => processLocal(phase.uri!)} />
                 ) : null}
+                {Platform.OS === 'web' ? <Button title="Wklej tekst tabeli (Live Text)" kind="secondary" onPress={pasteText} /> : null}
                 <Button title="Wpisz ręcznie" kind="secondary" onPress={manual} />
               </View>
             </>

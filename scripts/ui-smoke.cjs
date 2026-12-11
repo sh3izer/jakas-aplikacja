@@ -279,6 +279,36 @@ function assert(cond, msg) {
       await p2.screenshot({ path: `${outDir}/ai-failure.png` }).catch(() => {});
       console.error(`✗ ai-scan-in-pwa: ${e.message}`);
     }
+
+    // Live Text path: text pasted into the app (here: typed by the test).
+    const ctx3 = await b.newContext({ viewport: { width: 393, height: 852 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true, permissions: ['camera'] });
+    const p3 = await ctx3.newPage();
+    try {
+      await p3.goto(base);
+      await p3.getByTestId('goal-kcal').waitFor({ timeout: 20000 });
+      await p3.getByTestId('onboarding-save').click();
+      await p3.getByTestId('add-button').click();
+      await p3.getByText('Tabela (OCR)').click();
+      await p3.getByText('Dokładniej i za darmo: wklej tekst (Live Text)').click();
+      await p3.getByTestId('paste-input').fill(['Wartość odżywcza', 'w 100 g', 'porcja 30 g', 'Wartość energetyczna', '1554 kJ', '368 kcal', '466 kJ', '110 kcal',
+        'Tłuszcz', '6,5 g', '2,0 g', 'Węglowodany', '60 g', '18 g', 'w tym cukry', '1,2 g', '0,4 g', 'Białko', '13 g', '3,9 g', 'Sól', '0,02 g', '0,01 g'].join('\n'));
+      await p3.screenshot({ path: `${outDir}/paste-table.png` });
+      await p3.getByTestId('paste-submit').click();
+      await p3.getByTestId('nutrient-kcal').waitFor({ timeout: 10000 });
+      assert(await p3.getByTestId('nutrient-kcal').inputValue() === '368', 'pasted kcal 368');
+      assert(await p3.getByTestId('nutrient-protein').inputValue() === '13', 'pasted protein 13');
+      await p3.getByTestId('product-name').fill('Z Live Text');
+      await p3.getByTestId('package-size').fill('250');
+      await p3.getByTestId('product-save').click();
+      await p3.getByText('całe opakowanie (250 g)').click();
+      const kc = await p3.getByTestId('computed-kcal').innerText();
+      assert(kc.startsWith('920'), `250 g × 3,68 = 920 kcal, got ${kc}`);
+      console.log('✓ paste-live-text');
+    } catch (e) {
+      failures++;
+      await p3.screenshot({ path: `${outDir}/paste-failure.png` }).catch(() => {});
+      console.error(`✗ paste-live-text: ${e.message}`);
+    }
     await b.close();
   }
   process.exit(failures ? 1 : 0);

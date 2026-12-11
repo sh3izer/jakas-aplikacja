@@ -49,7 +49,15 @@ Alternatywy: **Cloudflare Pages** (build command `npm run build:pwa`, output `di
 
 Aktualizacje: każdy push do repozytorium = nowa wersja na Netlify; aplikacja pobierze ją przy następnym uruchomieniu z internetem.
 
-### Krok 3 (zalecany) — odczyt tabel przez AI
+### Darmowa opcja: „Wklej tabelę” (Live Text w iPhonie)
+
+*Dodaj → Wklej tabelę* (albo link „Dokładniej i za darmo” na ekranie aparatu). Tekst tabeli rozpoznaje sam iPhone (Live Text), na telefonie i bez wysyłania zdjęcia:
+- w polu tekstowym stuknij jeszcze raz / przytrzymaj → **Skanuj tekst** → wyceluj w tabelę → *Wstaw*, albo
+- w aplikacji Zdjęcia przytrzymaj tekst na zdjęciu tabeli → *Zaznacz wszystko* → *Kopiuj* → w Kęs *Wklej*.
+
+Aplikacja rozpoznaje trzy układy wklejonego tekstu: wierszami („Tłuszcz 6,5 g 2,0 g”), komórka po komórce oraz kolumnami (najpierw nazwy, potem liczby). W układzie kolumnowym dopasowanie jest zgadywane po kolejności, więc wszystkie wartości trzeba potwierdzić. Jak przy każdym odczycie obowiązują te same zabezpieczenia: niemożliwe wartości są odrzucane, a niepewne trzeba potwierdzić.
+
+### Krok 3 (opcjonalny, płatny) — odczyt tabel przez AI
 
 Rozpoznawanie tekstu na telefonie (Tesseract) słabo radzi sobie ze zdjęciami opakowań: krzywo, cień, drobny druk. W naszym teście na realistycznych zdjęciach poprawnie odczytało prawie nic. Dokładny odczyt zapewnia model AI z obsługą obrazu (Claude). Zdjęcie trafia do niego przez funkcję serwerową na Twoim Netlify (`netlify/functions/scan-label.mts`).
 
@@ -212,12 +220,13 @@ node scripts/fastfood.mjs set kfc-zinger-max patch.json
 | Baza i historia | `repo.test.ts` | dodawanie/edycja/usuwanie, sumy dnia, kopiowanie dni i posiłków, ulubione, wyszukiwanie bez polskich znaków, synchronizacja fast food |
 | Parser OCR | `ocr.test.ts` | układy tabel, kJ/kcal, mg, sód, „<”, ramki, kolumna porcji, typowe pomyłki OCR |
 | OCR end-to-end | `ocr.e2e.test.ts` | prawdziwy silnik Tesseract + modele z PWA na obrazach tabel |
+| Wklejony tekst (Live Text) | `pastedText.test.ts` | układ wierszami / komórkami / kolumnami, nagłówki kolumn, 100 ml |
 | Odczyt AI | `labelAi.test.ts` | mapowanie odpowiedzi modelu, kJ↔kcal, sód→sól, niepewne pola, odrzucanie niemożliwych wartości, zgodność schematu |
 | Open Food Facts, kody | `off.test.ts` | mapowanie, EAN-13/EAN-8/UPC |
 | Fast food | `fastfood.test.ts` | walidacja, brak zmyślonych wartości, sezonowość |
-| UI (PWA) | `scripts/ui-smoke.cjs` | iPhone SE / 15 / 15 Pro Max, jasny/ciemny, onboarding → wyszukiwanie → produkt → porcja → bilans, kalendarz, kopiowanie dnia, posiłki, trwałość danych, eksport/przywracanie kopii, skan EAN-13 z kamery, OCR w PWA, odczyt AI (z symulowanym serwerem) → całe opakowanie, offline |
+| UI (PWA) | `scripts/ui-smoke.cjs` | iPhone SE / 15 / 15 Pro Max, jasny/ciemny, onboarding → wyszukiwanie → produkt → porcja → bilans, kalendarz, kopiowanie dnia, posiłki, trwałość danych, eksport/przywracanie kopii, skan EAN-13 z kamery, OCR w PWA, odczyt AI (z symulowanym serwerem) → całe opakowanie, wklejanie tabeli, offline |
 
-**Czego nie dało się przetestować w środowisku budowy (zrób to na telefonie):** zapytania do Open Food Facts na żywo (sieć zablokowana; mapowanie odpowiedzi jest przetestowane jednostkowo), zachowanie w prawdziwym Safari na iOS (testy UI działały w Chromium), kompilacja natywnego modułu Swift, **funkcja odczytu AI z prawdziwym kluczem API** (sprawdzona na symulowanym API — format zapytania i odpowiedzi; prawdziwy odczyt i czas odpowiedzi na Netlify wymagają Twojego klucza).
+**Czego nie dało się przetestować w środowisku budowy (zrób to na telefonie):** zapytania do Open Food Facts na żywo (sieć zablokowana; mapowanie odpowiedzi jest przetestowane jednostkowo), zachowanie w prawdziwym Safari na iOS (testy UI działały w Chromium), kompilacja natywnego modułu Swift, **Live Text na iPhonie** (kolejność, w jakiej iOS wkleja tekst tabeli — parser obsługuje trzy warianty, ale prawdziwy tekst z iPhone'a nie był testowany), **funkcja odczytu AI z prawdziwym kluczem API** (sprawdzona na symulowanym API — format zapytania i odpowiedzi; prawdziwy odczyt i czas odpowiedzi na Netlify wymagają Twojego klucza).
 
 ---
 

@@ -58,6 +58,7 @@ function Shell() {
         <Stack.Screen name="product-form" options={modal} />
         <Stack.Screen name="scan" options={{ presentation: 'fullScreenModal', animation: 'fade' }} />
         <Stack.Screen name="ocr" options={{ presentation: 'fullScreenModal', animation: 'fade' }} />
+        <Stack.Screen name="paste-table" options={modal} />
         <Stack.Screen name="meals" options={modal} />
         <Stack.Screen name="meal-form" options={modal} />
         <Stack.Screen name="copy" options={modal} />
