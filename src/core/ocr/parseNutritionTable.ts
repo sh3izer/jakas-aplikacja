@@ -1,0 +1,285 @@
+/**
+ * Parser turning OCR output of a nutrition facts table into structured,
+ * *reviewable* values.
+ *
+ * Design principles:
+ *  - Never pretend certainty. Every field carries a status:
+ *      'ok'      – read cleanly and consistent with the rest of the table,
+ *      'review'  – a value was found but something is doubtful (the UI forces
+ *                  the user to confirm it before saving),
+ *      'missing' – nothing usable was found.
+ *  - Handles Polish/EU number formats (decimal comma), "<0,5 g", mg units,
+ *    kJ + kcal on one or two rows, sodium instead of salt, tables with both
+ *    "100 g" and "porcja" columns, and multilingual labels (PL/EN/DE/FR/IT/CS).
+ *  - Works with or without bounding boxes. With boxes, fragments printed on
+ *    the same visual row are merged first (Vision often splits label and
+ *    value into separate observations).
+ */
+
+import { BasisUnit, KJ_PER_KCAL, NUTRIENT_KEYS, NutrientKey, Nutrients, emptyNutrients, parseDecimal, validateReference } from '../nutrition';
+
+export interface OcrLine {
+  text: string;
+  /** 0..1, if the engine provides it. */
+  confidence?: number;
+  /** Normalised bounding box, origin top-left, 0..1. Optional. */
+  x?: number;
+  y?: number;
+  width?: number;
+  height?: number;
+}
+
+export type FieldStatus = 'ok' | 'review' | 'missing';
+
+export interface ParsedField {
+  value: number | null;
+  status: FieldStatus;
+  reason?: string;
+  /** Text of the row the value came from — shown to the user for context. */
+  source?: string;
+}
+
+export interface ParsedTable {
+  basis: { unit: BasisUnit; amount: number; detected: boolean; reason?: string };
+  /** Serving size in g/ml if the table states it ("porcja 30 g"). */
+  servingSize: number | null;
+  fields: Record<NutrientKey, ParsedField>;
+  rows: string[];
+}
+
+export const LOW_CONFIDENCE = 0.8;
+
+interface Row {
+  text: string; // original text
+  norm: string; // normalised for matching
+  confidence: number;
+}
+
+/** Lowercase, strip Polish/European diacritics, fix common OCR digit confusions. */
+export function normalizeText(s: string): string {
+  let t = s
+    .toLowerCase()
+    .normalize('NFD')
+    .replace(/[̀-ͯ]/g, '')
+    .replace(/ł/g, 'l')
+    .replace(/ß/g, 'ss');
+  // "1O,5" / "O,4" -> digits. Only inside number-like tokens.
+  t = t.replace(/(?<=\d)[o](?=[\d.,])|(?<=[\d.,])[o](?=\d|\s*g\b)|\bo(?=[.,]\d)/g, '0');
+  t = t.replace(/(?<=\d)[il](?=[\d.,])/g, '1');
+  // "12, 5 g" -> "12,5 g"
+  t = t.replace(/(\d)\s*([.,])\s+(\d)/g, '$1$2$3');
+  return t.replace(/\s+/g, ' ').trim();
+}
+
+/** Merge OCR fragments into visual rows using bounding boxes when available. */
+export function buildRows(lines: OcrLine[]): Row[] {
+  const clean = lines.filter((l) => l.text && l.text.trim());
+  const hasBoxes = clean.length > 0 && clean.every((l) => l.y != null && l.height != null && l.x != null);
+  const toRow = (parts: OcrLine[]): Row => {
+    const text = parts.map((p) => p.text.trim()).join(' ');
+    const confs = parts.map((p) => (p.confidence == null ? 1 : p.confidence));
+    return { text, norm: normalizeText(text), confidence: Math.min(...confs) };
+  };
+  if (!hasBoxes) return clean.map((l) => toRow([l]));
+
+  const sorted = [...clean].sort((a, b) => a.y! + a.height! / 2 - (b.y! + b.height! / 2));
+  const groups: { cy: number; h: number; parts: OcrLine[] }[] = [];
+  for (const l of sorted) {
+    const cy = l.y! + l.height! / 2;
+    const g = groups[groups.length - 1];
+    if (g && Math.abs(cy - g.cy) < 0.55 * Math.max(g.h, l.height!)) {
+      g.parts.push(l);
+      g.cy = (g.cy * (g.parts.length - 1) + cy) / g.parts.length;
+      g.h = Math.max(g.h, l.height!);
+    } else {
+      groups.push({ cy, h: l.height!, parts: [l] });
+    }
+  }
+  return groups.map((g) => toRow(g.parts.sort((a, b) => a.x! - b.x!)));
+}
+
+interface NumToken {
+  value: number;
+  unit: 'g' | 'mg' | 'kcal' | 'kj' | 'ml' | '%' | '';
+  lessThan: boolean;
+  raw: string;
+}
+
+const NUM_RE = /(<|&lt;|ponizej|mniej niz|less than)?\s*(\d+(?:[.,]\d+)*)\s*(kcal|kj|mg|ml|g\b|%)?/g;
+
+export function extractNumbers(norm: string): NumToken[] {
+  const out: NumToken[] = [];
+  for (const m of norm.matchAll(NUM_RE)) {
+    const value = parseDecimal(m[2]);
+    if (value == null) continue;
+    out.push({ value, unit: (m[3] ?? '') as NumToken['unit'], lessThan: !!m[1], raw: m[0].trim() });
+  }
+  return out;
+}
+
+type Matcher = { include: RegExp; exclude?: RegExp };
+
+const MATCHERS: Record<Exclude<NutrientKey, 'kcal'>, Matcher> = {
+  fat: {
+    include: /tluszcz|\bfat\b|\bfett\b|grassi|matieres grasses|lipides|\btuk\b|\bgrasa/,
+    exclude: /nasyc|saturat|gesatt|saturi|satures|kwas|nasycen|jednonienas|wielonienas|trans/,
+  },
+  carbs: {
+    include: /weglowodan|carbohydrat|kohlenhydrat|carboidrat|glucides|sacharid|hidratos/,
+    exclude: /cukr|sugar|zucker|zuccher|sucres|cukry/,
+  },
+  sugars: { include: /cukr|sugars?\b|zucker|zuccheri|sucres|azucares/, exclude: /alkohol|polyol|poliol/ },
+  fiber: { include: /blonnik|fibre|fiber|ballaststoff|vlaknin|fibra/ },
+  protein: { include: /bialk|protein|eiweiss|proteine|bilkovin|proteinas/ },
+  salt: { include: /\bsol\b|\bsoli\b|\bsalt\b|\bsalz\b|\bsale\b|\bsel\b|\bsul\b/ },
+};
+const SODIUM_RE = /\bsod\b|sodium|natrium|\bsodu\b/;
+const ENERGY_RE = /energ|wartosc energetyczna|\bkcal\b|\bkj\b|brennwert|valore energetico/;
+
+/** Detects the column layout ("100 g" vs "porcja") and the basis unit. */
+function detectBasis(rows: Row[]): { unit: BasisUnit; amount: number; detected: boolean; column: number; servingSize: number | null; reason?: string } {
+  let servingSize: number | null = null;
+  const all = rows.map((r) => r.norm).join(' \n ');
+  const serv = /(?:porcj\w*|serving|portion|porz\w*)\s*(?:\(|=|:|-)?\s*(\d+(?:[.,]\d+)?)\s*(g|ml)\b/.exec(all) ?? /(\d+(?:[.,]\d+)?)\s*(g|ml)\s*(?:\)|-)?\s*(?:porcj|serving|portion)/.exec(all);
+  if (serv) servingSize = parseDecimal(serv[1]);
+
+  for (const r of rows) {
+    const has100 = /\b100\s*(g|ml)\b|\bw 100\b|per 100|na 100|pro 100|per 100\s*(g|ml)/.test(r.norm);
+    if (!has100) continue;
+    const unit: BasisUnit = /100\s*ml/.test(r.norm) ? 'ml' : 'g';
+    const idx100 = r.norm.search(/100\s*(g|ml)|w 100|per 100|na 100|pro 100/);
+    const idxPortion = r.norm.search(/porcj|serving|portion|porz/);
+    const column = idxPortion >= 0 && idxPortion < idx100 ? 1 : 0;
+    return { unit, amount: 100, detected: true, column, servingSize };
+  }
+  // Fallback: any mention of 100 ml / 100 g anywhere.
+  if (/100\s*ml/.test(all)) return { unit: 'ml', amount: 100, detected: true, column: 0, servingSize };
+  if (/100\s*g\b/.test(all)) return { unit: 'g', amount: 100, detected: true, column: 0, servingSize };
+  if (/porcj|serving|portion/.test(all)) {
+    return { unit: 'portion', amount: 1, detected: true, column: 0, servingSize, reason: 'Tabela podaje wartości tylko na porcję' };
+  }
+  return { unit: 'g', amount: 100, detected: false, column: 0, servingSize, reason: 'Nie znaleziono nagłówka „100 g / 100 ml” — sprawdź podstawę' };
+}
+
+function pickValue(tokens: NumToken[], column: number, allowed: NumToken['unit'][]): { token: NumToken; ambiguous: boolean } | null {
+  const candidates = tokens.filter((t) => allowed.includes(t.unit) && t.unit !== '%');
+  if (candidates.length === 0) return null;
+  const token = candidates[Math.min(column, candidates.length - 1)];
+  return { token, ambiguous: column >= candidates.length };
+}
+
+function makeField(value: number | null, status: FieldStatus, source?: string, reason?: string): ParsedField {
+  return { value, status, source, reason };
+}
+
+export function parseNutritionTable(lines: OcrLine[]): ParsedTable {
+  const rows = buildRows(lines);
+  const basis = detectBasis(rows);
+  const fields = {} as Record<NutrientKey, ParsedField>;
+  for (const k of NUTRIENT_KEYS) fields[k] = makeField(null, 'missing');
+
+  const lowConf = (r: Row) => r.confidence < LOW_CONFIDENCE;
+  const used = new Set<number>();
+
+  // ---- Energy: kcal may be on the energy row or on the next row. ----
+  let kcalField: ParsedField | null = null;
+  let kjValue: { v: number; row: Row } | null = null;
+  rows.forEach((r, i) => {
+    if (kcalField) return;
+    const isEnergyRow = ENERGY_RE.test(r.norm);
+    if (!isEnergyRow) return;
+    const scope = [r, rows[i + 1]].filter(Boolean) as Row[];
+    for (const sr of scope) {
+      if (sr !== r && MATCHERS.fat.include.test(sr.norm)) break; // next nutrient started
+      const toks = extractNumbers(sr.norm);
+      const kcal = pickValue(toks, basis.column, ['kcal']);
+      if (kcal) {
+        const reasons: string[] = [];
+        if (lowConf(sr)) reasons.push('niska pewność OCR');
+        if (kcal.ambiguous) reasons.push('nie wiadomo, z której kolumny');
+        kcalField = makeField(kcal.token.value, reasons.length ? 'review' : 'ok', sr.text, reasons.join(', ') || undefined);
+        used.add(rows.indexOf(sr));
+        return;
+      }
+      const kj = pickValue(toks, basis.column, ['kj']);
+      if (kj && !kjValue) kjValue = { v: kj.token.value, row: sr };
+    }
+  });
+  if (kcalField) fields.kcal = kcalField;
+  else if (kjValue) {
+    const kv = kjValue as { v: number; row: Row };
+    fields.kcal = makeField(Math.round(kv.v / KJ_PER_KCAL), 'review', kv.row.text, 'Przeliczono z kJ — potwierdź');
+  }
+
+  // ---- Remaining nutrients ----
+  const order: Exclude<NutrientKey, 'kcal'>[] = ['fat', 'carbs', 'sugars', 'fiber', 'protein', 'salt'];
+  let sodium: { v: number; row: Row } | null = null;
+
+  rows.forEach((r, i) => {
+    if (SODIUM_RE.test(r.norm) && !MATCHERS.salt.include.test(r.norm)) {
+      const t = pickValue(extractNumbers(r.norm), basis.column, ['g', 'mg', '']);
+      if (t) sodium = { v: t.token.unit === 'mg' ? t.token.value / 1000 : t.token.value, row: r };
+      return;
+    }
+    for (const key of order) {
+      const m = MATCHERS[key];
+      if (!m.include.test(r.norm) || (m.exclude && m.exclude.test(r.norm))) continue;
+      if (fields[key].status !== 'missing') continue; // first match wins
+      // Label-only row: values may sit on the next row (narrow tables).
+      let source = r;
+      let toks = extractNumbers(r.norm.replace(/\b100\s*(g|ml)\b/g, ' '));
+      if (!toks.some((t) => t.unit !== '%') && rows[i + 1] && !/[a-z]{4,}/.test(rows[i + 1].norm.replace(/\b(kcal|kj|mg|ml|g)\b/g, ''))) {
+        source = rows[i + 1];
+        toks = extractNumbers(source.norm);
+      }
+      const picked = pickValue(toks, basis.column, ['g', 'mg', '']);
+      if (!picked) continue;
+      let value = picked.token.unit === 'mg' ? picked.token.value / 1000 : picked.token.value;
+      const reasons: string[] = [];
+      if (picked.token.unit === '') reasons.push('brak jednostki przy liczbie');
+      if (picked.token.lessThan) reasons.push(`podano jako „< ${String(value).replace('.', ',')}”`);
+      if (lowConf(source) || lowConf(r)) reasons.push('niska pewność OCR');
+      if (picked.ambiguous) reasons.push('nie wiadomo, z której kolumny');
+      if (picked.token.unit === 'mg') reasons.push('przeliczono z mg');
+      value = Math.round(value * 1000) / 1000;
+      fields[key] = makeField(value, reasons.length ? 'review' : 'ok', source.text, reasons.join(', ') || undefined);
+      break; // one nutrient per row
+    }
+  });
+
+  if (fields.salt.status === 'missing' && sodium) {
+    const s = sodium as { v: number; row: Row };
+    fields.salt = makeField(Math.round(s.v * 2.5 * 100) / 100, 'review', s.row.text, 'Wyliczono z sodu (× 2,5) — potwierdź');
+  }
+
+  // ---- Cross-field plausibility: anything inconsistent goes to review. ----
+  const nutrients: Nutrients = emptyNutrients();
+  for (const k of NUTRIENT_KEYS) nutrients[k] = fields[k].value;
+  const issues = validateReference({ unit: basis.unit, amount: basis.amount, nutrients });
+  for (const issue of issues) {
+    if (issue.field === 'general') {
+      for (const k of ['protein', 'carbs', 'fat'] as NutrientKey[]) flag(fields[k], issue.message);
+    } else if (fields[issue.field].value != null) {
+      flag(fields[issue.field], issue.message);
+      if (issue.field === 'kcal') for (const k of ['protein', 'carbs', 'fat'] as NutrientKey[]) flag(fields[k], 'sprawdź razem z kaloriami');
+    }
+  }
+
+  return {
+    basis: { unit: basis.unit, amount: basis.amount, detected: basis.detected, reason: basis.reason },
+    servingSize: basis.servingSize,
+    fields,
+    rows: rows.map((r) => r.text),
+  };
+}
+
+function flag(f: ParsedField, reason: string) {
+  if (f.value == null) return;
+  f.status = 'review';
+  f.reason = f.reason ? `${f.reason}; ${reason}` : reason;
+}
+
+/** True when every found value has been confirmed by a clean read. */
+export function needsReview(t: ParsedTable): boolean {
+  return !t.basis.detected || NUTRIENT_KEYS.some((k) => t.fields[k].status === 'review');
+}
