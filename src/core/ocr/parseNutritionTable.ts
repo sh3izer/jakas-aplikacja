@@ -129,15 +129,16 @@ const MATCHERS: Record<Exclude<NutrientKey, 'kcal'>, Matcher> = {
     exclude: /cukr|sugar|zucker|zuccher|sucres|cukry/,
   },
   sugars: { include: /cukr|sugars?\b|zucker|zuccheri|sucres|azucares/, exclude: /alkohol|polyol|poliol/ },
-  fiber: { include: /blonnik|fibre|fiber|ballaststoff|vlaknin|fibra/ },
-  protein: { include: /bialk|protein|eiweiss|proteine|bilkovin|proteinas/ },
+  // OCR often reads "ł" as "t": Btonnik, Biatko.
+  fiber: { include: /b[lt]onnik|fibre|fiber|ballaststoff|vlaknin|fibra/ },
+  protein: { include: /bia[lt]k|protein|eiweiss|proteine|bilkovin|proteinas/ },
   salt: { include: /\bsol\b|\bsoli\b|\bsalt\b|\bsalz\b|\bsale\b|\bsel\b|\bsul\b/ },
 };
 const SODIUM_RE = /\bsod\b|sodium|natrium|\bsodu\b/;
 const ENERGY_RE = /energ|wartosc energetyczna|\bkcal\b|\bkj\b|brennwert|valore energetico/;
 
 /** Detects the column layout ("100 g" vs "porcja") and the basis unit. */
-function detectBasis(rows: Row[]): { unit: BasisUnit; amount: number; detected: boolean; column: number; servingSize: number | null; reason?: string } {
+function detectBasis(rows: Row[]): { unit: BasisUnit; amount: number; detected: boolean; column: number; servingSize: number | null; portionColumn: number | null; reason?: string } {
   let servingSize: number | null = null;
   const all = rows.map((r) => r.norm).join(' \n ');
   const serv = /(?:porcj\w*|serving|portion|porz\w*)\s*(?:\(|=|:|-)?\s*(\d+(?:[.,]\d+)?)\s*(g|ml)\b/.exec(all) ?? /(\d+(?:[.,]\d+)?)\s*(g|ml)\s*(?:\)|-)?\s*(?:porcj|serving|portion)/.exec(all);
@@ -150,35 +151,56 @@ function detectBasis(rows: Row[]): { unit: BasisUnit; amount: number; detected: 
     const idx100 = r.norm.search(/100\s*(g|ml)|w 100|per 100|na 100|pro 100/);
     const idxPortion = r.norm.search(/porcj|serving|portion|porz/);
     const column = idxPortion >= 0 && idxPortion < idx100 ? 1 : 0;
-    return { unit, amount: 100, detected: true, column, servingSize };
+    const portionColumn = idxPortion >= 0 ? 1 - column : null;
+    return { unit, amount: 100, detected: true, column, servingSize, portionColumn };
   }
   // Fallback: any mention of 100 ml / 100 g anywhere.
-  if (/100\s*ml/.test(all)) return { unit: 'ml', amount: 100, detected: true, column: 0, servingSize };
-  if (/100\s*g\b/.test(all)) return { unit: 'g', amount: 100, detected: true, column: 0, servingSize };
+  if (/100\s*ml/.test(all)) return { unit: 'ml', amount: 100, detected: true, column: 0, servingSize, portionColumn: null };
+  if (/100\s*g\b/.test(all)) return { unit: 'g', amount: 100, detected: true, column: 0, servingSize, portionColumn: null };
   if (/porcj|serving|portion/.test(all)) {
-    return { unit: 'portion', amount: 1, detected: true, column: 0, servingSize, reason: 'Tabela podaje wartości tylko na porcję' };
+    return { unit: 'portion', amount: 1, detected: true, column: 0, servingSize, portionColumn: null, reason: 'Tabela podaje wartości tylko na porcję' };
   }
-  return { unit: 'g', amount: 100, detected: false, column: 0, servingSize, reason: 'Nie znaleziono nagłówka „100 g / 100 ml” — sprawdź podstawę' };
+  return { unit: 'g', amount: 100, detected: false, column: 0, servingSize, portionColumn: null, reason: 'Nie znaleziono nagłówka „100 g / 100 ml” — sprawdź podstawę' };
 }
 
-function pickValue(tokens: NumToken[], column: number, allowed: NumToken['unit'][]): { token: NumToken; ambiguous: boolean } | null {
+function pickValue(tokens: NumToken[], column: number, allowed: NumToken['unit'][]): { token: NumToken; ambiguous: boolean; candidates: NumToken[] } | null {
   const candidates = tokens.filter((t) => allowed.includes(t.unit) && t.unit !== '%');
   if (candidates.length === 0) return null;
   const token = candidates[Math.min(column, candidates.length - 1)];
-  return { token, ambiguous: column >= candidates.length };
+  return { token, ambiguous: column >= candidates.length, candidates };
+}
+
+/** "3,59" without a unit is very often "3,5 g" with the "g" misread as "9". */
+function gReadAsNine(t: NumToken): number | null {
+  if (t.unit !== '') return null;
+  const m = /^(?:<\s*)?(\d+[.,]\d+)9$/.exec(t.raw.trim());
+  return m ? parseDecimal(m[1]) : null;
+}
+
+/**
+ * Cross-check a per-100 value with the per-portion column: lost decimal
+ * commas ("1,2" -> "12") are the most dangerous OCR error because the value
+ * still looks plausible on its own.
+ */
+function portionMismatch(per100: number, portionValue: number | null, servingSize: number | null, kcal = false): number | null {
+  if (portionValue == null || !servingSize || servingSize <= 0) return null;
+  const expected = (portionValue * 100) / servingSize;
+  const tolerance = Math.max(kcal ? 6 : 0.25, 0.15 * Math.max(per100, expected));
+  return Math.abs(per100 - expected) > tolerance ? expected : null;
 }
 
 function makeField(value: number | null, status: FieldStatus, source?: string, reason?: string): ParsedField {
   return { value, status, source, reason };
 }
 
-export function parseNutritionTable(lines: OcrLine[]): ParsedTable {
+export function parseNutritionTable(lines: OcrLine[], opts: { lowConfidence?: number } = {}): ParsedTable {
+  const threshold = opts.lowConfidence ?? LOW_CONFIDENCE;
   const rows = buildRows(lines);
   const basis = detectBasis(rows);
   const fields = {} as Record<NutrientKey, ParsedField>;
   for (const k of NUTRIENT_KEYS) fields[k] = makeField(null, 'missing');
 
-  const lowConf = (r: Row) => r.confidence < LOW_CONFIDENCE;
+  const lowConf = (r: Row) => r.confidence < threshold;
   const used = new Set<number>();
 
   // ---- Energy: kcal may be on the energy row or on the next row. ----
@@ -197,6 +219,11 @@ export function parseNutritionTable(lines: OcrLine[]): ParsedTable {
         const reasons: string[] = [];
         if (lowConf(sr)) reasons.push('niska pewność OCR');
         if (kcal.ambiguous) reasons.push('nie wiadomo, z której kolumny');
+        if (basis.portionColumn != null) {
+          const other = kcal.candidates[basis.portionColumn];
+          const exp = portionMismatch(kcal.token.value, other ? other.value : null, basis.servingSize, true);
+          if (exp != null) reasons.push(`nie zgadza się z kolumną porcji (≈ ${Math.round(exp)} kcal)`);
+        }
         kcalField = makeField(kcal.token.value, reasons.length ? 'review' : 'ok', sr.text, reasons.join(', ') || undefined);
         used.add(rows.indexOf(sr));
         return;
@@ -236,7 +263,17 @@ export function parseNutritionTable(lines: OcrLine[]): ParsedTable {
       if (!picked) continue;
       let value = picked.token.unit === 'mg' ? picked.token.value / 1000 : picked.token.value;
       const reasons: string[] = [];
-      if (picked.token.unit === '') reasons.push('brak jednostki przy liczbie');
+      const nine = gReadAsNine(picked.token);
+      if (nine != null) {
+        value = nine;
+        reasons.push(`odczytano „${picked.token.raw}” — prawdopodobnie ${String(nine).replace('.', ',')} g`);
+      } else if (picked.token.unit === '') reasons.push('brak jednostki przy liczbie');
+      if (basis.portionColumn != null) {
+        const other = picked.candidates[basis.portionColumn];
+        const otherValue = other ? gReadAsNine(other) ?? (other.unit === 'mg' ? other.value / 1000 : other.value) : null;
+        const exp = portionMismatch(value, otherValue, basis.servingSize);
+        if (exp != null) reasons.push(`nie zgadza się z kolumną porcji (≈ ${String(Math.round(exp * 10) / 10).replace('.', ',')} g)`);
+      }
       if (picked.token.lessThan) reasons.push(`podano jako „< ${String(value).replace('.', ',')}”`);
       if (lowConf(source) || lowConf(r)) reasons.push('niska pewność OCR');
       if (picked.ambiguous) reasons.push('nie wiadomo, z której kolumny');

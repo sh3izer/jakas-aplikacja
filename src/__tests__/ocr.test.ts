@@ -120,6 +120,30 @@ describe('parseNutritionTable — bounding boxes (label and value split)', () =>
   });
 });
 
+describe('parseNutritionTable — typical OCR mistakes seen with real engines', () => {
+  it('flags a lost decimal comma using the portion column', () => {
+    const t = parseNutritionTable(lines('Wartość odżywcza w 100 g w porcji 30 g', 'Energia 368 kcal 110 kcal', 'Tłuszcz 6,5 g 2,0 g', 'Węglowodany 60 g 18 g', 'w tym cukry 12g 0,4 g', 'Białko 13 g 3,9 g'));
+    expect(t.fields.sugars).toMatchObject({ value: 12, status: 'review' });
+    expect(t.fields.sugars.reason).toMatch(/kolumną porcji/);
+    expect(t.fields.fat.status).toBe('ok');
+    expect(t.fields.kcal.status).toBe('ok');
+  });
+  it('repairs "g" misread as "9" but still asks for review', () => {
+    const t = parseNutritionTable(lines('w 100 g', 'Energia 250 kcal', 'Tłuszcz 12 g', 'Węglowodany 3,59', 'Białko 32 g'));
+    expect(t.fields.carbs).toMatchObject({ value: 3.5, status: 'review' });
+  });
+  it('accepts "ł" read as "t" in labels', () => {
+    const t = parseNutritionTable(lines('w 100 g', 'Energia 250 kcal', 'Btonnik 3 g', 'Biatko 10 g'));
+    expect(t.fields.fiber.value).toBe(3);
+    expect(t.fields.protein.value).toBe(10);
+  });
+  it('honours a custom confidence threshold', () => {
+    const l: OcrLine[] = [{ text: 'w 100 g', confidence: 1 }, { text: 'Energia 250 kcal', confidence: 0.75 }];
+    expect(parseNutritionTable(l).fields.kcal.status).toBe('review');
+    expect(parseNutritionTable(l, { lowConfidence: 0.7 }).fields.kcal.status).toBe('ok');
+  });
+});
+
 describe('parseNutritionTable — German/English labels', () => {
   it('reads Nährwerte', () => {
     const t = parseNutritionTable(lines('Nährwerte pro 100 g', 'Brennwert 2252 kJ / 539 kcal', 'Fett 30,9 g', 'Kohlenhydrate 57,5 g', 'davon Zucker 56,3 g', 'Eiweiß 6,3 g', 'Salz 0,107 g'));

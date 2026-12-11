@@ -16,3 +16,8 @@ npm-debug.*
 *.mobileprovision
 .DS_Store
 coverage/
+# copied from node_modules by scripts/build-pwa.cjs
+public/ocr/core/
+public/ocr/worker.min.js
+public/zxing/
+dist/

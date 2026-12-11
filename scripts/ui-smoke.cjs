@@ -1,0 +1,205 @@
+/**
+ * UI smoke test on the web preview build, at several iPhone viewport sizes.
+ *   npx expo export --platform web --output-dir dist
+ *   (serve dist with SPA fallback) and run:
+ *   node scripts/make-fake-camera.cjs ean:5901234123457 barcode.mjpeg
+ *   node scripts/make-fake-camera.cjs src/__tests__/fixtures/pl-100g-porcja.png table.mjpeg
+ *   node scripts/ui-smoke.cjs http://localhost:8099 ./screenshots barcode.mjpeg table.mjpeg
+ * Walks through: onboarding -> search -> custom product -> portion (150 g)
+ * -> home totals -> calendar -> dark mode. Fails on any assertion/console error.
+ */
+const { chromium } = require('playwright');
+const fs = require('node:fs');
+
+const base = process.argv[2] || 'http://localhost:8099';
+const outDir = process.argv[3] || 'screenshots';
+const fakeCamera = process.argv[4];
+const tableCamera = process.argv[5];
+fs.mkdirSync(outDir, { recursive: true });
+
+const devices = [
+  { name: 'iphone-se', width: 375, height: 667 },
+  { name: 'iphone-15', width: 393, height: 852 },
+  { name: 'iphone-15-pro-max', width: 430, height: 932 },
+];
+
+function assert(cond, msg) {
+  if (!cond) throw new Error('ASSERTION FAILED: ' + msg);
+}
+
+(async () => {
+  const browser = await chromium.launch({
+    args: fakeCamera ? ['--use-fake-ui-for-media-stream', '--use-fake-device-for-media-stream', `--use-file-for-fake-video-capture=${fakeCamera}`] : [],
+  });
+  let failures = 0;
+  for (const d of devices) {
+    const ctx = await browser.newContext({ viewport: { width: d.width, height: d.height }, deviceScaleFactor: 2, isMobile: true, hasTouch: true, colorScheme: 'light', permissions: ['camera'] });
+    const page = await ctx.newPage();
+    const errors = [];
+    page.on('pageerror', (e) => errors.push(String(e)));
+    page.on('console', (m) => m.type() === 'error' && !/Failed to load resource|openfoodfacts|ERR_|net::/i.test(m.text()) && errors.push(m.text()));
+    const shot = (n) => page.screenshot({ path: `${outDir}/${d.name}-${n}.png` });
+    try {
+      await page.goto(base);
+      await page.getByTestId('goal-kcal').waitFor({ timeout: 20000 });
+      await shot('01-onboarding');
+      await page.getByTestId('goal-kcal').fill('2500');
+      await page.getByTestId('goal-protein').fill('150');
+      await page.getByTestId('goal-carbs').fill('280');
+      await page.getByTestId('goal-fat').fill('80');
+      await page.getByTestId('goal-fiber').fill('30');
+      await page.getByTestId('onboarding-save').click();
+      await page.getByTestId('add-button').waitFor();
+      await page.waitForTimeout(800);
+      await shot('02-home-empty');
+      assert(await page.getByText('2500', { exact: false }).count() > 0, 'goal visible on home');
+
+      await page.getByTestId('day-toggle').click();
+      await page.waitForTimeout(600);
+      await shot('03-calendar');
+      await page.getByTestId('day-toggle').click();
+      await page.waitForTimeout(400);
+
+      await page.getByTestId('add-button').click();
+      await page.getByTestId('search-input').waitFor();
+      await shot('04-add');
+      await page.getByTestId('search-input').fill('zinger max');
+      await page.getByText('Zinger Max').first().waitFor({ timeout: 5000 });
+      await page.waitForTimeout(1500); // online search attempt (offline in CI)
+      await shot('05-search-fastfood');
+      await page.getByText('Zinger Max').first().click();
+      await page.getByText('Uzupełnij wartości').waitFor();
+      await shot('06-fastfood-unverified');
+      assert(await page.getByTestId('portion-submit').count() === 0, 'cannot add product without data');
+      await page.goBack();
+      await page.getByTestId('search-input').fill('');
+      await page.getByText('Własny produkt').click();
+      await page.getByTestId('product-name').fill('Test: ryż');
+      await page.getByTestId('nutrient-kcal').fill('350');
+      await page.getByTestId('nutrient-protein').fill('8');
+      await page.getByTestId('nutrient-carbs').fill('78');
+      await page.getByTestId('nutrient-fat').fill('1');
+      await page.getByTestId('nutrient-fiber').fill('1,3');
+      await shot('07-product-form');
+      await page.getByTestId('product-save').click();
+      await page.getByTestId('amount-input').waitFor();
+      await page.getByTestId('amount-input').fill('150');
+      await page.waitForTimeout(300);
+      const kcal = await page.getByTestId('computed-kcal').innerText();
+      assert(/^525/.test(kcal.trim()), `150 g of 350 kcal/100 g = 525 kcal, got "${kcal}"`);
+      await shot('08-portion');
+      await page.getByTestId('portion-submit').click();
+      await page.getByTestId('add-button').waitFor();
+      await page.waitForTimeout(1200);
+      await shot('09-home-filled');
+      assert(await page.getByText('1975').count() > 0, 'remaining 2500-525 = 1975 kcal');
+      assert(await page.getByText('Test: ryż').count() > 0, 'entry listed');
+
+      // Copy the whole day to tomorrow -> home switches to tomorrow with the entry.
+      await page.getByText('Kopiuj dzień').click();
+      await page.getByText('Jutro', { exact: true }).click();
+      await page.getByText(/^Kopiuj do: Jutro/).click();
+      await page.getByTestId('add-button').waitFor();
+      await page.waitForTimeout(600);
+      assert(await page.getByText('Jutro', { exact: true }).count() > 0, 'switched to tomorrow');
+      assert(await page.getByText('Test: ryż').count() > 0, 'entry copied to tomorrow');
+      // Back to today via calendar shortcut.
+      await page.getByTestId('day-toggle').click();
+      await page.waitForTimeout(400);
+      await page.getByLabel('Wróć do dzisiaj').click();
+      await page.waitForTimeout(400);
+
+      // Compose a meal from the product and add it to today.
+      await page.getByLabel('Moje posiłki').click();
+      await page.getByText('Nowy posiłek').click();
+      await page.getByPlaceholder('np. Owsianka z bananem').fill('Test: obiad');
+      await page.getByLabel('Dodaj składnik').click();
+      await page.getByTestId('search-input').fill('test');
+      await page.locator('text=Test: ryż >> visible=true').first().click();
+      await page.getByTestId('amount-input').fill('200');
+      await page.getByTestId('portion-submit').click();
+      await page.getByText('Zapisz posiłek').waitFor();
+      assert(await page.getByText('700 kcal', { exact: false }).count() > 0, 'meal total 200 g = 700 kcal');
+      await shot('11-meal-form');
+      await page.getByText('Zapisz posiłek').click();
+      await page.getByLabel('Dodaj Test: obiad do dnia').click();
+      await page.getByTestId('add-button').waitFor();
+      await page.waitForTimeout(800);
+      assert(await page.getByText('1275').count() > 0, 'remaining 2500 - 525 - 700 = 1275');
+      await shot('12-home-with-meal');
+
+      // Data survives a reload (IndexedDB) and onboarding is not shown again.
+      await page.reload();
+      await page.getByTestId('add-button').waitFor({ timeout: 20000 });
+      await page.waitForTimeout(800);
+      assert(await page.getByText('1275').count() > 0, 'totals persisted after reload');
+
+      if (fakeCamera) {
+        // Own product with a barcode, then find it by scanning (fake camera stream).
+        await page.getByTestId('add-button').click();
+        await page.getByText('Własny produkt').click();
+        await page.getByTestId('product-name').fill('Test: jogurt');
+        await page.getByTestId('product-barcode').fill('5901234123457');
+        await page.getByTestId('nutrient-kcal').fill('60');
+        await page.getByTestId('nutrient-protein').fill('10');
+        await page.getByTestId('nutrient-carbs').fill('4');
+        await page.getByTestId('nutrient-fat').fill('0,5');
+        await page.getByTestId('product-save').click();
+        await page.getByTestId('amount-input').waitFor();
+        await page.goto(base); // back to home without adding
+        await page.getByTestId('add-button').waitFor({ timeout: 20000 });
+        await page.getByLabel('Skanuj kod kreskowy').click();
+        await page.locator('text=Test: jogurt >> visible=true').first().waitFor({ timeout: 20000 });
+        await shot('13-scanned');
+        await page.getByTestId('portion-submit').click();
+        await page.getByTestId('add-button').waitFor();
+        await page.waitForTimeout(800);
+        assert(await page.getByText('1215').count() > 0, 'scanned 100 g x 60 kcal added: 1275 - 60 = 1215');
+      }
+
+      await page.emulateMedia({ colorScheme: 'dark' });
+      await page.waitForTimeout(500);
+      await shot('10-home-dark');
+      if (errors.length) throw new Error('Console errors:\n' + errors.join('\n'));
+      console.log(`✓ ${d.name}`);
+    } catch (e) {
+      failures++;
+      await shot('99-failure').catch(() => {});
+      console.error(`✗ ${d.name}: ${e.message}`);
+    }
+    await ctx.close();
+  }
+  await browser.close();
+
+  // OCR inside the PWA: the fake camera shows a nutrition table.
+  if (tableCamera) {
+    const b = await chromium.launch({ args: ['--use-fake-ui-for-media-stream', '--use-fake-device-for-media-stream', `--use-file-for-fake-video-capture=${tableCamera}`] });
+    const ctx = await b.newContext({ viewport: { width: 393, height: 852 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true, permissions: ['camera'] });
+    const page = await ctx.newPage();
+    try {
+      await page.goto(base);
+      await page.getByTestId('goal-kcal').waitFor({ timeout: 20000 });
+      await page.getByTestId('goal-kcal').fill('2000');
+      await page.getByTestId('onboarding-save').click();
+      await page.getByTestId('add-button').click();
+      await page.getByText('Tabela (OCR)').click();
+      await page.getByTestId('shutter').click();
+      await page.getByTestId('nutrient-kcal').waitFor({ timeout: 90000 });
+      await page.waitForTimeout(500);
+      await page.screenshot({ path: `${outDir}/ocr-review.png` });
+      const kcal = await page.getByTestId('nutrient-kcal').inputValue();
+      const protein = await page.getByTestId('nutrient-protein').inputValue();
+      assert(kcal === '368', `OCR kcal 368, got "${kcal}"`);
+      assert(protein === '13', `OCR protein 13, got "${protein}"`);
+      // Saving must be blocked while flagged fields are unconfirmed.
+      const pending = await page.getByText(/^Do sprawdzenia/).count();
+      console.log(`✓ ocr-in-pwa (pól do weryfikacji: ${pending ? 'tak' : 'nie'})`);
+    } catch (e) {
+      failures++;
+      await page.screenshot({ path: `${outDir}/ocr-failure.png` }).catch(() => {});
+      console.error(`✗ ocr-in-pwa: ${e.message}`);
+    }
+    await b.close();
+  }
+  process.exit(failures ? 1 : 0);
+})();

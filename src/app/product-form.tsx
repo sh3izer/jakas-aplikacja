@@ -1,0 +1,295 @@
+/**
+ * Create / edit a product. Also the review screen for OCR results:
+ * fields the OCR was unsure about are highlighted and MUST be confirmed
+ * (or corrected) by the user before the product can be saved.
+ */
+import React, { useEffect, useState } from 'react';
+import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet, View } from 'react-native';
+import { router, useLocalSearchParams } from 'expo-router';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { Ionicons } from '@expo/vector-icons';
+import { Button, Chip, Field, Notice, Press, SectionTitle, SheetHeader, T } from '../components/ui';
+import { alert, confirm, showError } from '../components/actions';
+import {
+  BasisUnit, NUTRIENT_KEYS, NUTRIENT_LABELS, NUTRIENT_UNITS, NutrientKey, Nutrients, defaultReferenceAmount, emptyNutrients,
+  formatNumber, parseDecimal, validateReference,
+} from '../core/nutrition';
+import type { FieldStatus } from '../core/ocr/parseNutritionTable';
+import type { Product } from '../core/types';
+import { newId } from '../core/types';
+import { getRepo } from '../services/database';
+import { recallProduct, takePendingOcr } from '../state/handoff';
+import { notifyDataChanged } from '../state/store';
+import { radius, space, useTheme } from '../theme';
+
+type Review = Partial<Record<NutrientKey | 'basis', { reason?: string; confirmed: boolean }>>;
+
+export default function ProductForm() {
+  const t = useTheme();
+  const insets = useSafeAreaInsets();
+  const params = useLocalSearchParams<{ id?: string; barcode?: string; ocr?: string; mode?: string; name?: string }>();
+  const [existing, setExisting] = useState<Product | null>(null);
+  const [name, setName] = useState(params.name ?? '');
+  const [brand, setBrand] = useState('');
+  const [barcode, setBarcode] = useState(params.barcode ?? '');
+  const [unit, setUnit] = useState<BasisUnit>('g');
+  const [values, setValues] = useState<Record<NutrientKey, string>>(() => Object.fromEntries(NUTRIENT_KEYS.map((k) => [k, ''])) as Record<NutrientKey, string>);
+  const [servingLabel, setServingLabel] = useState('');
+  const [servingSize, setServingSize] = useState('');
+  const [review, setReview] = useState<Review>({});
+  const [fromOcr, setFromOcr] = useState(false);
+  const [ocrRows, setOcrRows] = useState<string[]>([]);
+  const [saving, setSaving] = useState(false);
+
+  useEffect(() => {
+    (async () => {
+      if (params.ocr) {
+        const pending = takePendingOcr();
+        if (pending) {
+          const tb = pending.table;
+          setFromOcr(true);
+          setOcrRows(tb.rows);
+          setUnit(tb.basis.unit);
+          if (pending.barcode) setBarcode(pending.barcode);
+          const v = {} as Record<NutrientKey, string>;
+          const r: Review = {};
+          for (const k of NUTRIENT_KEYS) {
+            const f = tb.fields[k];
+            v[k] = f.value == null ? '' : formatNumber(f.value, k === 'salt' ? 3 : 2);
+            if (f.status === 'review') r[k] = { reason: f.reason, confirmed: false };
+          }
+          if (!tb.basis.detected) r.basis = { reason: tb.basis.reason, confirmed: false };
+          if (tb.servingSize && tb.basis.unit !== 'portion') {
+            setServingLabel('porcja');
+            setServingSize(formatNumber(tb.servingSize, 1));
+          }
+          setValues(v);
+          setReview(r);
+        }
+      }
+      if (params.id) {
+        const p = (await (await getRepo()).getProduct(params.id)) ?? recallProduct(params.id);
+        if (p) {
+          setExisting(p);
+          setName(p.name);
+          setBrand(p.brand ?? '');
+          setBarcode(p.barcode ?? '');
+          setUnit(p.unit);
+          const scale = defaultReferenceAmount(p.unit) / p.refAmount;
+          setValues(Object.fromEntries(NUTRIENT_KEYS.map((k) => [k, p.nutrients[k] == null ? '' : formatNumber(p.nutrients[k]! * scale, 3)])) as Record<NutrientKey, string>);
+          if (p.servings[0]) {
+            setServingLabel(p.servings[0].label);
+            setServingSize(formatNumber(p.servings[0].size, 1));
+          }
+        }
+      }
+    })().catch(showError);
+  }, [params.id, params.ocr]);
+
+  const setValue = (k: NutrientKey) => (s: string) => {
+    setValues((v) => ({ ...v, [k]: s }));
+    // Editing a flagged field counts as reviewing it.
+    if (review[k] && !review[k]!.confirmed) setReview((r) => ({ ...r, [k]: { ...r[k]!, confirmed: true } }));
+  };
+  const confirmField = (k: NutrientKey | 'basis') => setReview((r) => ({ ...r, [k]: { ...r[k]!, confirmed: true } }));
+
+  const pending = (Object.keys(review) as (NutrientKey | 'basis')[]).filter((k) => !review[k]!.confirmed);
+  const refAmount = defaultReferenceAmount(unit);
+
+  const parsed = (): { nutrients: Nutrients; errors: string[] } => {
+    const nutrients = emptyNutrients();
+    const errors: string[] = [];
+    for (const k of NUTRIENT_KEYS) {
+      const raw = values[k].trim();
+      if (raw === '') continue;
+      const n = parseDecimal(raw);
+      if (n == null) errors.push(`${NUTRIENT_LABELS[k]}: „${raw}” nie jest poprawną liczbą`);
+      else nutrients[k] = n;
+    }
+    if (!name.trim()) errors.push('Podaj nazwę produktu');
+    if (nutrients.kcal == null) errors.push('Podaj wartość energetyczną (kcal)');
+    return { nutrients, errors };
+  };
+
+  const save = async () => {
+    if (pending.length) {
+      alert('Sprawdź oznaczone pola', 'Niektóre wartości odczytane ze zdjęcia są niepewne. Potwierdź je lub popraw przed zapisaniem.');
+      return;
+    }
+    const { nutrients, errors } = parsed();
+    if (errors.length) {
+      alert('Uzupełnij dane', errors.join('\n'));
+      return;
+    }
+    const size = parseDecimal(servingSize);
+    if (servingSize.trim() && (size == null || size <= 0)) {
+      alert('Porcja', 'Wielkość porcji musi być liczbą większą od zera.');
+      return;
+    }
+    const issues = validateReference({ unit, amount: refAmount, nutrients }).filter((i) => !(i.field === 'kcal' && nutrients.kcal == null));
+    const doSave = async () => {
+      setSaving(true);
+      try {
+        const now = Date.now();
+        const p: Product = {
+          id: existing?.id ?? newId(fromOcr ? 'o' : 'u'),
+          name: name.trim(),
+          brand: brand.trim() || null,
+          barcode: barcode.trim() || null,
+          source: existing?.source ?? (fromOcr ? 'ocr' : 'user'),
+          status: 'user',
+          unit,
+          refAmount,
+          nutrients,
+          servings: size && unit !== 'portion' ? [{ label: servingLabel.trim() || 'porcja', size }] : [],
+          sourceUrl: existing?.sourceUrl ?? null,
+          verifiedAt: null,
+          favorite: existing?.favorite ?? false,
+          userModified: !!existing && existing.source !== 'user' && existing.source !== 'ocr',
+          lastUsedAt: existing?.lastUsedAt ?? null,
+          createdAt: existing?.createdAt ?? now,
+          updatedAt: now,
+        };
+        await (await getRepo()).upsertProduct(p);
+        notifyDataChanged();
+        if (existing) router.back();
+        else router.replace({ pathname: '/portion', params: { productId: p.id, mode: params.mode ?? 'day' } });
+      } catch (e) {
+        showError(e);
+      } finally {
+        setSaving(false);
+      }
+    };
+    if (issues.length) {
+      alert('Wartości wyglądają nietypowo', issues.map((i) => `• ${i.message}`).join('\n'), [
+        { text: 'Popraw', style: 'cancel' },
+        { text: 'Zapisz mimo to', onPress: doSave },
+      ]);
+    } else doSave();
+  };
+
+  const remove = () =>
+    confirm('Usunąć produkt?', 'Zniknie z wyszukiwarki. Historia dni pozostanie bez zmian.', 'Usuń', async () => {
+      await (await getRepo()).hideProduct(existing!.id);
+      notifyDataChanged();
+      router.dismissAll();
+    });
+
+  const basisText = unit === 'portion' ? '1 porcję' : `100 ${unit}`;
+  return (
+    <KeyboardAvoidingView style={{ flex: 1, backgroundColor: t.bg }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+      <SheetHeader title={existing ? 'Edytuj produkt' : fromOcr ? 'Sprawdź odczyt' : 'Nowy produkt'} onClose={() => router.back()} />
+      <ScrollView contentContainerStyle={{ padding: space(4), paddingBottom: space(8) }} keyboardShouldPersistTaps="handled">
+        {fromOcr ? (
+          <Notice kind={pending.length ? 'warning' : 'info'}>
+            {pending.length
+              ? `Odczytano tabelę. ${pending.length} ${pending.length === 1 ? 'pole wymaga' : 'pól wymaga'} Twojej weryfikacji — sprawdź z opakowaniem.`
+              : 'Sprawdź odczytane wartości z opakowaniem przed zapisaniem.'}
+          </Notice>
+        ) : null}
+        {existing && existing.source !== 'user' && existing.source !== 'ocr' ? (
+          <Notice kind="info">Zmienione wartości zostaną zapisane jako Twoje dane (status „Własny”).</Notice>
+        ) : null}
+
+        <View style={{ gap: space(3), marginTop: space(4) }}>
+          <Field testID="product-name" label="Nazwa" value={name} onChangeText={setName} placeholder="np. Twaróg półtłusty" autoFocus={!existing && !fromOcr} />
+          <View style={{ flexDirection: 'row', gap: space(3) }}>
+            <Field containerStyle={{ flex: 1 }} label="Marka / sieć (opcjonalnie)" value={brand} onChangeText={setBrand} placeholder="—" />
+            <Field containerStyle={{ flex: 1 }} testID="product-barcode" label="Kod kreskowy" value={barcode} onChangeText={setBarcode} keyboardType="number-pad" placeholder="—" />
+          </View>
+        </View>
+
+        <SectionTitle>Wartości podane na</SectionTitle>
+        <View style={{ flexDirection: 'row', gap: 8 }}>
+          {(['g', 'ml', 'portion'] as BasisUnit[]).map((u) => (
+            <Chip key={u} label={u === 'portion' ? '1 porcję' : `100 ${u}`} active={unit === u} onPress={() => { setUnit(u); if (review.basis) confirmField('basis'); }} />
+          ))}
+        </View>
+        {review.basis && !review.basis.confirmed ? (
+          <ReviewBar reason={review.basis.reason} onConfirm={() => confirmField('basis')} />
+        ) : null}
+
+        <SectionTitle>Wartości odżywcze na {basisText}</SectionTitle>
+        <View style={[styles.card, { backgroundColor: t.surface, borderColor: t.border }]}>
+          {NUTRIENT_KEYS.map((k) => {
+            const r = review[k];
+            const flagged = r && !r.confirmed;
+            return (
+              <View key={k} style={{ marginBottom: space(3) }}>
+                <View style={{ flexDirection: 'row', alignItems: 'center', gap: space(3) }}>
+                  <T v="label" style={{ flex: 1, paddingLeft: k === 'sugars' ? 12 : 0 }} color={k === 'sugars' ? t.textMuted : t.text}>
+                    {NUTRIENT_LABELS[k]}{k === 'kcal' ? ' *' : ''}
+                  </T>
+                  <Field
+                    testID={`nutrient-${k}`}
+                    containerStyle={{ width: 140 }}
+                    value={values[k]}
+                    onChangeText={setValue(k)}
+                    keyboardType="decimal-pad"
+                    suffix={NUTRIENT_UNITS[k]}
+                    placeholder="—"
+                    warning={flagged ? ' ' : null}
+                    accessibilityLabel={NUTRIENT_LABELS[k]}
+                  />
+                </View>
+                {flagged ? <ReviewBar reason={r!.reason} onConfirm={() => confirmField(k)} /> : null}
+                {r && r.confirmed ? (
+                  <View style={{ flexDirection: 'row', alignItems: 'center', marginTop: 4 }}>
+                    <Ionicons name="checkmark-circle" size={14} color={t.success} />
+                    <T v="caption" color={t.success} style={{ marginLeft: 4 }}>sprawdzone</T>
+                  </View>
+                ) : null}
+              </View>
+            );
+          })}
+          <T v="caption">Puste pole = brak danych (nie zero). * pole wymagane.</T>
+        </View>
+
+        {unit !== 'portion' ? (
+          <>
+            <SectionTitle>Porcja (opcjonalnie)</SectionTitle>
+            <View style={{ flexDirection: 'row', gap: space(3) }}>
+              <Field containerStyle={{ flex: 1 }} label="Nazwa porcji" value={servingLabel} onChangeText={setServingLabel} placeholder="np. kromka" />
+              <Field containerStyle={{ width: 140 }} label="Wielkość" value={servingSize} onChangeText={setServingSize} keyboardType="decimal-pad" suffix={unit} placeholder="—" />
+            </View>
+          </>
+        ) : null}
+
+        {ocrRows.length ? (
+          <>
+            <SectionTitle>Rozpoznany tekst</SectionTitle>
+            <View style={[styles.card, { backgroundColor: t.surface, borderColor: t.border }]}>
+              {ocrRows.map((r, i) => <T key={i} v="caption" selectable style={{ marginBottom: 2 }}>{r}</T>)}
+            </View>
+          </>
+        ) : null}
+
+        {existing && (existing.source === 'user' || existing.source === 'ocr') ? (
+          <Button title="Usuń produkt" kind="ghost" onPress={remove} style={{ marginTop: space(4) }} />
+        ) : null}
+      </ScrollView>
+      <View style={{ padding: space(4), paddingBottom: insets.bottom + space(3) }}>
+        <Button testID="product-save" title={pending.length ? `Do sprawdzenia: ${pending.length}` : 'Zapisz produkt'} onPress={save} loading={saving} kind={pending.length ? 'secondary' : 'primary'} />
+      </View>
+    </KeyboardAvoidingView>
+  );
+}
+
+function ReviewBar({ reason, onConfirm }: { reason?: string; onConfirm: () => void }) {
+  const t = useTheme();
+  return (
+    <View style={[styles.review, { backgroundColor: t.warningBg }]}>
+      <Ionicons name="eye-outline" size={15} color={t.warning} />
+      <T v="caption" color={t.warning} style={{ flex: 1, marginLeft: 6 }}>{reason || 'Niepewny odczyt'}</T>
+      <Press onPress={onConfirm} style={[styles.confirm, { borderColor: t.warning }]} accessibilityLabel="Potwierdź wartość">
+        <T v="caption" color={t.warning}>Potwierdzam</T>
+      </Press>
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  card: { borderRadius: radius.xl, padding: space(4), borderWidth: StyleSheet.hairlineWidth },
+  review: { flexDirection: 'row', alignItems: 'center', borderRadius: radius.sm, paddingHorizontal: 10, paddingVertical: 6, marginTop: 6 },
+  confirm: { borderWidth: 1, borderRadius: radius.pill, paddingHorizontal: 10, paddingVertical: 4, marginLeft: 8 },
+});

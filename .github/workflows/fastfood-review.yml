@@ -1,0 +1,34 @@
+# Scheduled job: every Monday validates the fast food catalogue and lists
+# items whose verification is older than 90 days, as a reminder for the
+# administrator to re-check them against the chains' official nutrition
+# tables. Opens (or updates) a GitHub issue with the list.
+name: Fast food catalogue review
+on:
+  schedule:
+    - cron: '17 6 * * 1'
+  workflow_dispatch:
+permissions:
+  contents: read
+  issues: write
+jobs:
+  review:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: node scripts/fastfood.mjs validate
+      - id: stale
+        run: |
+          node scripts/fastfood.mjs stale 90 > stale.txt
+          cat stale.txt
+      - uses: actions/github-script@v7
+        with:
+          script: |
+            const body = require('fs').readFileSync('stale.txt', 'utf8');
+            const title = 'Fast food: produkty do weryfikacji';
+            const { data: issues } = await github.rest.issues.listForRepo({ ...context.repo, state: 'open', labels: 'fastfood-review' });
+            const text = `Automatyczny przegląd (${new Date().toISOString().slice(0,10)}).\n\nSprawdź wartości z oficjalnymi tabelami sieci i zaktualizuj \`data/fastfood/pl.json\` (\`node scripts/fastfood.mjs set <id> patch.json\`).\n\n\`\`\`\n${body}\n\`\`\``;
+            if (issues.length) await github.rest.issues.update({ ...context.repo, issue_number: issues[0].number, body: text });
+            else await github.rest.issues.create({ ...context.repo, title, body: text, labels: ['fastfood-review'] });

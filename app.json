@@ -1,22 +1,39 @@
 {
   "expo": {
-    "name": "kalo",
-    "slug": "kalo",
+    "name": "Kęs",
+    "slug": "kes",
+    "scheme": "kes",
     "version": "1.0.0",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
-    "userInterfaceStyle": "light",
+    "userInterfaceStyle": "automatic",
+    "backgroundColor": "#F5F4F0",
     "ios": {
-      "supportsTablet": true
+      "bundleIdentifier": "pl.kes.app",
+      "buildNumber": "1",
+      "supportsTablet": false,
+      "config": {
+        "usesNonExemptEncryption": false
+      },
+      "infoPlist": {
+        "NSCameraUsageDescription": "Aparat służy do skanowania kodów kreskowych i tabel wartości odżywczych. Obraz jest analizowany wyłącznie na telefonie.",
+        "NSPhotoLibraryUsageDescription": "Dostęp do zdjęć pozwala odczytać tabelę wartości odżywczych z wcześniej zrobionego zdjęcia.",
+        "CFBundleDevelopmentRegion": "pl",
+        "CFBundleLocalizations": [
+          "pl"
+        ]
+      },
+      "privacyManifests": {
+        "NSPrivacyTracking": false,
+        "NSPrivacyTrackingDomains": [],
+        "NSPrivacyCollectedDataTypes": []
+      }
     },
     "android": {
-      "adaptiveIcon": {
-        "backgroundColor": "#E6F4FE",
-        "foregroundImage": "./assets/android-icon-foreground.png",
-        "backgroundImage": "./assets/android-icon-background.png",
-        "monochromeImage": "./assets/android-icon-monochrome.png"
-      },
-      "predictiveBackGestureEnabled": false
+      "package": "pl.kes.app",
+      "permissions": [
+        "android.permission.CAMERA"
+      ]
     },
     "web": {
       "favicon": "./assets/favicon.png"
@@ -24,7 +41,42 @@
     "plugins": [
       "expo-router",
       "expo-sqlite",
-      "expo-splash-screen"
-    ]
+      [
+        "expo-camera",
+        {
+          "cameraPermission": "Aparat służy do skanowania kodów kreskowych i tabel wartości odżywczych. Obraz jest analizowany wyłącznie na telefonie.",
+          "microphonePermission": false,
+          "recordAudioAndroid": false,
+          "barcodeScannerEnabled": true
+        }
+      ],
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "Dostęp do zdjęć pozwala odczytać tabelę wartości odżywczych z wcześniej zrobionego zdjęcia.",
+          "cameraPermission": "Aparat służy do skanowania kodów kreskowych i tabel wartości odżywczych.",
+          "microphonePermission": false
+        }
+      ],
+      [
+        "expo-splash-screen",
+        {
+          "image": "./assets/splash-icon.png",
+          "imageWidth": 140,
+          "resizeMode": "contain",
+          "backgroundColor": "#F5F4F0",
+          "dark": {
+            "image": "./assets/splash-icon.png",
+            "backgroundColor": "#0C0D10"
+          }
+        }
+      ]
+    ],
+    "experiments": {
+      "typedRoutes": false
+    },
+    "extra": {
+      "fastFoodCatalogUrl": null
+    }
   }
 }
