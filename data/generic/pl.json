@@ -1,8 +1,1957 @@
 {
  "schema": 1,
- "version": 0,
- "updated_at": "",
+ "version": 20261213,
+ "updated_at": "2026-12-13",
  "source": "USDA FoodData Central, SR Legacy — https://fdc.nal.usda.gov",
  "license": "Public domain (CC0 1.0)",
- "items": []
+ "items": [
+  {
+   "id": "cebula",
+   "name": "Cebula",
+   "aliases": [
+    "cebula",
+    "biała",
+    "żółta"
+   ],
+   "fdcId": 170000,
+   "usda": "Onions, raw",
+   "nutrients": {
+    "kcal": 40,
+    "protein": 1.1,
+    "carbs": 7.6,
+    "sugars": 4.2,
+    "fat": 0.1,
+    "fiber": 1.7,
+    "salt": 0.01
+   },
+   "piece": {
+    "label": "średnia sztuka",
+    "size": 110
+   }
+  },
+  {
+   "id": "cebula-czerwona",
+   "name": "Cebula czerwona",
+   "aliases": [],
+   "fdcId": 170000,
+   "usda": "Onions, raw",
+   "nutrients": {
+    "kcal": 40,
+    "protein": 1.1,
+    "carbs": 7.6,
+    "sugars": 4.2,
+    "fat": 0.1,
+    "fiber": 1.7,
+    "salt": 0.01
+   },
+   "piece": {
+    "label": "średnia sztuka",
+    "size": 110
+   }
+  },
+  {
+   "id": "dymka",
+   "name": "Szczypior / dymka",
+   "aliases": [
+    "cebulka",
+    "dymka",
+    "szczypiorek"
+   ],
+   "fdcId": 170005,
+   "usda": "Onions, spring or scallions (includes tops and bulb), raw",
+   "nutrients": {
+    "kcal": 32,
+    "protein": 1.8,
+    "carbs": 4.7,
+    "sugars": 2.3,
+    "fat": 0.2,
+    "fiber": 2.6,
+    "salt": 0.04
+   }
+  },
+  {
+   "id": "czosnek",
+   "name": "Czosnek",
+   "aliases": [
+    "ząbek"
+   ],
+   "fdcId": 169230,
+   "usda": "Garlic, raw",
+   "nutrients": {
+    "kcal": 149,
+    "protein": 6.4,
+    "carbs": 31,
+    "sugars": 1,
+    "fat": 0.5,
+    "fiber": 2.1,
+    "salt": 0.04
+   }
+  },
+  {
+   "id": "papryka-czerwona",
+   "name": "Papryka czerwona",
+   "aliases": [
+    "papryka",
+    "słodka"
+   ],
+   "fdcId": 170108,
+   "usda": "Peppers, sweet, red, raw",
+   "nutrients": {
+    "kcal": 26,
+    "protein": 1,
+    "carbs": 3.9,
+    "sugars": 4.2,
+    "fat": 0.3,
+    "fiber": 2.1,
+    "salt": 0.01
+   },
+   "piece": {
+    "label": "średnia sztuka",
+    "size": 119
+   }
+  },
+  {
+   "id": "papryka-zielona",
+   "name": "Papryka zielona",
+   "aliases": [],
+   "fdcId": 170427,
+   "usda": "Peppers, sweet, green, raw",
+   "nutrients": {
+    "kcal": 20,
+    "protein": 0.9,
+    "carbs": 2.9,
+    "sugars": 2.4,
+    "fat": 0.2,
+    "fiber": 1.7,
+    "salt": 0.01
+   },
+   "piece": {
+    "label": "średnia sztuka",
+    "size": 119
+   }
+  },
+  {
+   "id": "papryka-zolta",
+   "name": "Papryka żółta",
+   "aliases": [],
+   "fdcId": 169383,
+   "usda": "Peppers, sweet, yellow, raw",
+   "nutrients": {
+    "kcal": 27,
+    "protein": 1,
+    "carbs": 5.4,
+    "sugars": null,
+    "fat": 0.2,
+    "fiber": 0.9,
+    "salt": 0.01
+   }
+  },
+  {
+   "id": "pomidor",
+   "name": "Pomidor",
+   "aliases": [
+    "pomidory"
+   ],
+   "fdcId": 170457,
+   "usda": "Tomatoes, red, ripe, raw, year round average",
+   "nutrients": {
+    "kcal": 18,
+    "protein": 0.9,
+    "carbs": 2.7,
+    "sugars": 2.6,
+    "fat": 0.2,
+    "fiber": 1.2,
+    "salt": 0.01
+   },
+   "piece": {
+    "label": "średnia sztuka",
+    "size": 123
+   }
+  },
+  {
+   "id": "pomidorki-koktajlowe",
+   "name": "Pomidorki koktajlowe",
+   "aliases": [
+    "cherry"
+   ],
+   "fdcId": 170457,
+   "usda": "Tomatoes, red, ripe, raw, year round average",
+   "nutrients": {
+    "kcal": 18,
+    "protein": 0.9,
+    "carbs": 2.7,
+    "sugars": 2.6,
+    "fat": 0.2,
+    "fiber": 1.2,
+    "salt": 0.01
+   }
+  },
+  {
+   "id": "ogorek",
+   "name": "Ogórek",
+   "aliases": [
+    "ogórek",
+    "zielony",
+    "świeży"
+   ],
+   "fdcId": 168409,
+   "usda": "Cucumber, with peel, raw",
+   "nutrients": {
+    "kcal": 15,
+    "protein": 0.7,
+    "carbs": 3.1,
+    "sugars": 1.7,
+    "fat": 0.1,
+    "fiber": 0.5,
+    "salt": 0.01
+   }
+  },
+  {
+   "id": "ogorek-kiszony",
+   "name": "Ogórek kiszony",
+   "aliases": [
+    "ogórki",
+    "kiszone",
+    "konserwowe"
+   ],
+   "fdcId": 168558,
+   "usda": "Pickles, cucumber, dill or kosher dill",
+   "nutrients": {
+    "kcal": 12,
+    "protein": 0.5,
+    "carbs": 1.4,
+    "sugars": 1.1,
+    "fat": 0.3,
+    "fiber": 1,
+    "salt": 2.02
+   },
+   "piece": {
+    "label": "duża sztuka",
+    "size": 135
+   }
+  },
+  {
+   "id": "kapusta-kiszona",
+   "name": "Kapusta kiszona",
+   "aliases": [],
+   "fdcId": 169279,
+   "usda": "Sauerkraut, canned, solids and liquids",
+   "nutrients": {
+    "kcal": 19,
+    "protein": 0.9,
+    "carbs": 1.4,
+    "sugars": 1.8,
+    "fat": 0.1,
+    "fiber": 2.9,
+    "salt": 1.65
+   }
+  },
+  {
+   "id": "marchew",
+   "name": "Marchew",
+   "aliases": [
+    "marchewka"
+   ],
+   "fdcId": 170393,
+   "usda": "Carrots, raw",
+   "nutrients": {
+    "kcal": 41,
+    "protein": 0.9,
+    "carbs": 6.8,
+    "sugars": 4.7,
+    "fat": 0.2,
+    "fiber": 2.8,
+    "salt": 0.17
+   },
+   "piece": {
+    "label": "średnia sztuka",
+    "size": 61
+   }
+  },
+  {
+   "id": "ziemniaki",
+   "name": "Ziemniaki surowe",
+   "aliases": [
+    "ziemniak",
+    "kartofle"
+   ],
+   "fdcId": 170026,
+   "usda": "Potatoes, flesh and skin, raw",
+   "nutrients": {
+    "kcal": 77,
+    "protein": 2.1,
+    "carbs": 15.4,
+    "sugars": 0.8,
+    "fat": 0.1,
+    "fiber": 2.1,
+    "salt": 0.02
+   }
+  },
+  {
+   "id": "ziemniaki-gotowane",
+   "name": "Ziemniaki gotowane",
+   "aliases": [
+    "ziemniak",
+    "kartofle"
+   ],
+   "fdcId": 170440,
+   "usda": "Potatoes, boiled, cooked without skin, flesh, without salt",
+   "nutrients": {
+    "kcal": 86,
+    "protein": 1.7,
+    "carbs": 18.2,
+    "sugars": 0.9,
+    "fat": 0.1,
+    "fiber": 1.8,
+    "salt": 0.01
+   }
+  },
+  {
+   "id": "batat",
+   "name": "Batat",
+   "aliases": [
+    "słodki",
+    "ziemniak"
+   ],
+   "fdcId": 168482,
+   "usda": "Sweet potato, raw, unprepared (Includes foods for USDA's Food Distribution Program)",
+   "nutrients": {
+    "kcal": 86,
+    "protein": 1.6,
+    "carbs": 17.1,
+    "sugars": 4.2,
+    "fat": 0.1,
+    "fiber": 3,
+    "salt": 0.14
+   }
+  },
+  {
+   "id": "kapusta-biala",
+   "name": "Kapusta biała",
+   "aliases": [
+    "kapusta"
+   ],
+   "fdcId": 169975,
+   "usda": "Cabbage, raw",
+   "nutrients": {
+    "kcal": 25,
+    "protein": 1.3,
+    "carbs": 3.3,
+    "sugars": 3.2,
+    "fat": 0.1,
+    "fiber": 2.5,
+    "salt": 0.05
+   }
+  },
+  {
+   "id": "kapusta-czerwona",
+   "name": "Kapusta czerwona",
+   "aliases": [],
+   "fdcId": 169977,
+   "usda": "Cabbage, red, raw",
+   "nutrients": {
+    "kcal": 31,
+    "protein": 1.4,
+    "carbs": 5.3,
+    "sugars": 3.8,
+    "fat": 0.2,
+    "fiber": 2.1,
+    "salt": 0.07
+   }
+  },
+  {
+   "id": "kalafior",
+   "name": "Kalafior",
+   "aliases": [],
+   "fdcId": 169986,
+   "usda": "Cauliflower, raw",
+   "nutrients": {
+    "kcal": 25,
+    "protein": 1.9,
+    "carbs": 3,
+    "sugars": 1.9,
+    "fat": 0.3,
+    "fiber": 2,
+    "salt": 0.08
+   }
+  },
+  {
+   "id": "brokul",
+   "name": "Brokuł",
+   "aliases": [
+    "brokuły"
+   ],
+   "fdcId": 170379,
+   "usda": "Broccoli, raw",
+   "nutrients": {
+    "kcal": 34,
+    "protein": 2.8,
+    "carbs": 4,
+    "sugars": 1.7,
+    "fat": 0.4,
+    "fiber": 2.6,
+    "salt": 0.08
+   }
+  },
+  {
+   "id": "salata-lodowa",
+   "name": "Sałata lodowa",
+   "aliases": [
+    "sałata"
+   ],
+   "fdcId": 169248,
+   "usda": "Lettuce, iceberg (includes crisphead types), raw",
+   "nutrients": {
+    "kcal": 14,
+    "protein": 0.9,
+    "carbs": 1.8,
+    "sugars": 2,
+    "fat": 0.1,
+    "fiber": 1.2,
+    "salt": 0.03
+   }
+  },
+  {
+   "id": "salata-zielona",
+   "name": "Sałata zielona",
+   "aliases": [
+    "sałata",
+    "masłowa"
+   ],
+   "fdcId": 169249,
+   "usda": "Lettuce, green leaf, raw",
+   "nutrients": {
+    "kcal": 15,
+    "protein": 1.4,
+    "carbs": 1.6,
+    "sugars": 0.8,
+    "fat": 0.2,
+    "fiber": 1.3,
+    "salt": 0.07
+   }
+  },
+  {
+   "id": "szpinak",
+   "name": "Szpinak",
+   "aliases": [],
+   "fdcId": 168462,
+   "usda": "Spinach, raw",
+   "nutrients": {
+    "kcal": 23,
+    "protein": 2.9,
+    "carbs": 1.4,
+    "sugars": 0.4,
+    "fat": 0.4,
+    "fiber": 2.2,
+    "salt": 0.2
+   }
+  },
+  {
+   "id": "jarmuz",
+   "name": "Jarmuż",
+   "aliases": [],
+   "fdcId": 168421,
+   "usda": "Kale, raw",
+   "nutrients": {
+    "kcal": 35,
+    "protein": 2.9,
+    "carbs": 0.3,
+    "sugars": 1,
+    "fat": 1.5,
+    "fiber": 4.1,
+    "salt": 0.13
+   }
+  },
+  {
+   "id": "por",
+   "name": "Por",
+   "aliases": [],
+   "fdcId": 169246,
+   "usda": "Leeks, (bulb and lower leaf-portion), raw",
+   "nutrients": {
+    "kcal": 61,
+    "protein": 1.5,
+    "carbs": 12.4,
+    "sugars": 3.9,
+    "fat": 0.3,
+    "fiber": 1.8,
+    "salt": 0.05
+   }
+  },
+  {
+   "id": "seler-naciowy",
+   "name": "Seler naciowy",
+   "aliases": [],
+   "fdcId": 169988,
+   "usda": "Celery, raw",
+   "nutrients": {
+    "kcal": 14,
+    "protein": 0.7,
+    "carbs": 1.4,
+    "sugars": 1.3,
+    "fat": 0.2,
+    "fiber": 1.6,
+    "salt": 0.2
+   }
+  },
+  {
+   "id": "seler-korzen",
+   "name": "Seler korzeniowy",
+   "aliases": [
+    "seler"
+   ],
+   "fdcId": 170400,
+   "usda": "Celeriac, raw",
+   "nutrients": {
+    "kcal": 42,
+    "protein": 1.5,
+    "carbs": 7.4,
+    "sugars": 1.6,
+    "fat": 0.3,
+    "fiber": 1.8,
+    "salt": 0.25
+   }
+  },
+  {
+   "id": "rzodkiewka",
+   "name": "Rzodkiewka",
+   "aliases": [
+    "rzodkiewki"
+   ],
+   "fdcId": 169276,
+   "usda": "Radishes, raw",
+   "nutrients": {
+    "kcal": 16,
+    "protein": 0.7,
+    "carbs": 1.8,
+    "sugars": 1.9,
+    "fat": 0.1,
+    "fiber": 1.6,
+    "salt": 0.1
+   }
+  },
+  {
+   "id": "burak",
+   "name": "Burak",
+   "aliases": [
+    "buraki",
+    "ćwikła"
+   ],
+   "fdcId": 169145,
+   "usda": "Beets, raw",
+   "nutrients": {
+    "kcal": 43,
+    "protein": 1.6,
+    "carbs": 6.8,
+    "sugars": 6.8,
+    "fat": 0.2,
+    "fiber": 2.8,
+    "salt": 0.2
+   }
+  },
+  {
+   "id": "cukinia",
+   "name": "Cukinia",
+   "aliases": [],
+   "fdcId": 169291,
+   "usda": "Squash, summer, zucchini, includes skin, raw",
+   "nutrients": {
+    "kcal": 17,
+    "protein": 1.2,
+    "carbs": 2.1,
+    "sugars": 2.5,
+    "fat": 0.3,
+    "fiber": 1,
+    "salt": 0.02
+   },
+   "piece": {
+    "label": "średnia sztuka",
+    "size": 196
+   }
+  },
+  {
+   "id": "baklazan",
+   "name": "Bakłażan",
+   "aliases": [
+    "oberżyna"
+   ],
+   "fdcId": 169228,
+   "usda": "Eggplant, raw",
+   "nutrients": {
+    "kcal": 25,
+    "protein": 1,
+    "carbs": 2.9,
+    "sugars": 3.5,
+    "fat": 0.2,
+    "fiber": 3,
+    "salt": 0.01
+   }
+  },
+  {
+   "id": "pieczarki",
+   "name": "Pieczarki",
+   "aliases": [
+    "grzyby"
+   ],
+   "fdcId": 169251,
+   "usda": "Mushrooms, white, raw",
+   "nutrients": {
+    "kcal": 22,
+    "protein": 3.1,
+    "carbs": 2.3,
+    "sugars": 2,
+    "fat": 0.3,
+    "fiber": 1,
+    "salt": 0.01
+   }
+  },
+  {
+   "id": "groszek",
+   "name": "Groszek zielony",
+   "aliases": [
+    "groszek"
+   ],
+   "fdcId": 170419,
+   "usda": "Peas, green, raw",
+   "nutrients": {
+    "kcal": 81,
+    "protein": 5.4,
+    "carbs": 8.8,
+    "sugars": 5.7,
+    "fat": 0.4,
+    "fiber": 5.7,
+    "salt": 0.01
+   }
+  },
+  {
+   "id": "fasolka-szparagowa",
+   "name": "Fasolka szparagowa",
+   "aliases": [],
+   "fdcId": 169961,
+   "usda": "Beans, snap, green, raw",
+   "nutrients": {
+    "kcal": 31,
+    "protein": 1.8,
+    "carbs": 4.3,
+    "sugars": 3.3,
+    "fat": 0.2,
+    "fiber": 2.7,
+    "salt": 0.02
+   }
+  },
+  {
+   "id": "kukurydza",
+   "name": "Kukurydza",
+   "aliases": [
+    "kukurydza",
+    "słodka"
+   ],
+   "fdcId": 169998,
+   "usda": "Corn, sweet, yellow, raw",
+   "nutrients": {
+    "kcal": 86,
+    "protein": 3.3,
+    "carbs": 16.7,
+    "sugars": 6.3,
+    "fat": 1.4,
+    "fiber": 2,
+    "salt": 0.04
+   }
+  },
+  {
+   "id": "dynia",
+   "name": "Dynia",
+   "aliases": [],
+   "fdcId": 168448,
+   "usda": "Pumpkin, raw",
+   "nutrients": {
+    "kcal": 26,
+    "protein": 1,
+    "carbs": 6,
+    "sugars": 2.8,
+    "fat": 0.1,
+    "fiber": 0.5,
+    "salt": 0
+   }
+  },
+  {
+   "id": "szparagi",
+   "name": "Szparagi",
+   "aliases": [],
+   "fdcId": 168389,
+   "usda": "Asparagus, raw",
+   "nutrients": {
+    "kcal": 20,
+    "protein": 2.2,
+    "carbs": 1.8,
+    "sugars": 1.9,
+    "fat": 0.1,
+    "fiber": 2.1,
+    "salt": 0.01
+   }
+  },
+  {
+   "id": "brukselka",
+   "name": "Brukselka",
+   "aliases": [],
+   "fdcId": 170383,
+   "usda": "Brussels sprouts, raw",
+   "nutrients": {
+    "kcal": 43,
+    "protein": 3.4,
+    "carbs": 5.1,
+    "sugars": 2.2,
+    "fat": 0.3,
+    "fiber": 3.8,
+    "salt": 0.06
+   }
+  },
+  {
+   "id": "pietruszka-natka",
+   "name": "Natka pietruszki",
+   "aliases": [
+    "pietruszka"
+   ],
+   "fdcId": 170416,
+   "usda": "Parsley, fresh",
+   "nutrients": {
+    "kcal": 36,
+    "protein": 3,
+    "carbs": 3,
+    "sugars": 0.9,
+    "fat": 0.8,
+    "fiber": 3.3,
+    "salt": 0.14
+   }
+  },
+  {
+   "id": "pietruszka-korzen",
+   "name": "Pietruszka korzeń",
+   "aliases": [],
+   "fdcId": 170417,
+   "usda": "Parsnips, raw",
+   "nutrients": {
+    "kcal": 75,
+    "protein": 1.2,
+    "carbs": 13.1,
+    "sugars": 4.8,
+    "fat": 0.3,
+    "fiber": 4.9,
+    "salt": 0.03
+   }
+  },
+  {
+   "id": "koperek",
+   "name": "Koperek",
+   "aliases": [
+    "koper"
+   ],
+   "fdcId": 172233,
+   "usda": "Dill weed, fresh",
+   "nutrients": {
+    "kcal": 43,
+    "protein": 3.5,
+    "carbs": 4.9,
+    "sugars": null,
+    "fat": 1.1,
+    "fiber": 2.1,
+    "salt": 0.15
+   }
+  },
+  {
+   "id": "awokado",
+   "name": "Awokado",
+   "aliases": [],
+   "fdcId": 171705,
+   "usda": "Avocados, raw, all commercial varieties",
+   "nutrients": {
+    "kcal": 160,
+    "protein": 2,
+    "carbs": 1.8,
+    "sugars": 0.7,
+    "fat": 14.7,
+    "fiber": 6.7,
+    "salt": 0.02
+   }
+  },
+  {
+   "id": "jablko",
+   "name": "Jabłko",
+   "aliases": [
+    "jabłka"
+   ],
+   "fdcId": 171688,
+   "usda": "Apples, raw, with skin (Includes foods for USDA's Food Distribution Program)",
+   "nutrients": {
+    "kcal": 52,
+    "protein": 0.3,
+    "carbs": 11.4,
+    "sugars": 10.4,
+    "fat": 0.2,
+    "fiber": 2.4,
+    "salt": 0
+   },
+   "piece": {
+    "label": "średnia sztuka",
+    "size": 182
+   }
+  },
+  {
+   "id": "banan",
+   "name": "Banan",
+   "aliases": [
+    "banany"
+   ],
+   "fdcId": 173944,
+   "usda": "Bananas, raw",
+   "nutrients": {
+    "kcal": 89,
+    "protein": 1.1,
+    "carbs": 20.2,
+    "sugars": 12.2,
+    "fat": 0.3,
+    "fiber": 2.6,
+    "salt": 0
+   },
+   "piece": {
+    "label": "średnia sztuka",
+    "size": 118
+   }
+  },
+  {
+   "id": "pomarancza",
+   "name": "Pomarańcza",
+   "aliases": [
+    "pomarańcze"
+   ],
+   "fdcId": 169097,
+   "usda": "Oranges, raw, all commercial varieties",
+   "nutrients": {
+    "kcal": 47,
+    "protein": 0.9,
+    "carbs": 9.4,
+    "sugars": 9.4,
+    "fat": 0.1,
+    "fiber": 2.4,
+    "salt": 0
+   },
+   "piece": {
+    "label": "duża sztuka",
+    "size": 184
+   }
+  },
+  {
+   "id": "mandarynka",
+   "name": "Mandarynka",
+   "aliases": [
+    "mandarynki"
+   ],
+   "fdcId": 169105,
+   "usda": "Tangerines, (mandarin oranges), raw",
+   "nutrients": {
+    "kcal": 53,
+    "protein": 0.8,
+    "carbs": 11.5,
+    "sugars": 10.6,
+    "fat": 0.3,
+    "fiber": 1.8,
+    "salt": 0.01
+   },
+   "piece": {
+    "label": "średnia sztuka",
+    "size": 88
+   }
+  },
+  {
+   "id": "cytryna",
+   "name": "Cytryna",
+   "aliases": [],
+   "fdcId": 167746,
+   "usda": "Lemons, raw, without peel",
+   "nutrients": {
+    "kcal": 29,
+    "protein": 1.1,
+    "carbs": 6.5,
+    "sugars": 2.5,
+    "fat": 0.3,
+    "fiber": 2.8,
+    "salt": 0.01
+   }
+  },
+  {
+   "id": "grejpfrut",
+   "name": "Grejpfrut",
+   "aliases": [],
+   "fdcId": 174673,
+   "usda": "Grapefruit, raw, pink and red, all areas",
+   "nutrients": {
+    "kcal": 42,
+    "protein": 0.8,
+    "carbs": 9.1,
+    "sugars": 6.9,
+    "fat": 0.1,
+    "fiber": 1.6,
+    "salt": 0
+   }
+  },
+  {
+   "id": "gruszka",
+   "name": "Gruszka",
+   "aliases": [
+    "gruszki"
+   ],
+   "fdcId": 169118,
+   "usda": "Pears, raw",
+   "nutrients": {
+    "kcal": 57,
+    "protein": 0.4,
+    "carbs": 12.1,
+    "sugars": 9.8,
+    "fat": 0.1,
+    "fiber": 3.1,
+    "salt": 0
+   },
+   "piece": {
+    "label": "średnia sztuka",
+    "size": 178
+   }
+  },
+  {
+   "id": "sliwka",
+   "name": "Śliwka",
+   "aliases": [
+    "śliwki"
+   ],
+   "fdcId": 169949,
+   "usda": "Plums, raw",
+   "nutrients": {
+    "kcal": 46,
+    "protein": 0.7,
+    "carbs": 10,
+    "sugars": 9.9,
+    "fat": 0.3,
+    "fiber": 1.4,
+    "salt": 0
+   }
+  },
+  {
+   "id": "brzoskwinia",
+   "name": "Brzoskwinia",
+   "aliases": [],
+   "fdcId": 169928,
+   "usda": "Peaches, yellow, raw",
+   "nutrients": {
+    "kcal": 39,
+    "protein": 0.9,
+    "carbs": 8,
+    "sugars": 8.4,
+    "fat": 0.3,
+    "fiber": 1.5,
+    "salt": 0
+   },
+   "piece": {
+    "label": "średnia sztuka",
+    "size": 150
+   }
+  },
+  {
+   "id": "morela",
+   "name": "Morela",
+   "aliases": [],
+   "fdcId": 171697,
+   "usda": "Apricots, raw",
+   "nutrients": {
+    "kcal": 48,
+    "protein": 1.4,
+    "carbs": 9.1,
+    "sugars": 9.2,
+    "fat": 0.4,
+    "fiber": 2,
+    "salt": 0
+   }
+  },
+  {
+   "id": "czeresnie",
+   "name": "Czereśnie",
+   "aliases": [],
+   "fdcId": 171719,
+   "usda": "Cherries, sweet, raw",
+   "nutrients": {
+    "kcal": 63,
+    "protein": 1.1,
+    "carbs": 13.9,
+    "sugars": 12.8,
+    "fat": 0.2,
+    "fiber": 2.1,
+    "salt": 0
+   }
+  },
+  {
+   "id": "wisnie",
+   "name": "Wiśnie",
+   "aliases": [],
+   "fdcId": 173954,
+   "usda": "Cherries, sour, red, raw",
+   "nutrients": {
+    "kcal": 50,
+    "protein": 1,
+    "carbs": 10.6,
+    "sugars": 8.5,
+    "fat": 0.3,
+    "fiber": 1.6,
+    "salt": 0.01
+   }
+  },
+  {
+   "id": "truskawki",
+   "name": "Truskawki",
+   "aliases": [
+    "truskawka"
+   ],
+   "fdcId": 167762,
+   "usda": "Strawberries, raw",
+   "nutrients": {
+    "kcal": 32,
+    "protein": 0.7,
+    "carbs": 5.7,
+    "sugars": 4.9,
+    "fat": 0.3,
+    "fiber": 2,
+    "salt": 0
+   }
+  },
+  {
+   "id": "maliny",
+   "name": "Maliny",
+   "aliases": [],
+   "fdcId": 167755,
+   "usda": "Raspberries, raw",
+   "nutrients": {
+    "kcal": 52,
+    "protein": 1.2,
+    "carbs": 5.4,
+    "sugars": 4.4,
+    "fat": 0.7,
+    "fiber": 6.5,
+    "salt": 0
+   }
+  },
+  {
+   "id": "borowki",
+   "name": "Borówki amerykańskie",
+   "aliases": [
+    "jagody",
+    "borówka"
+   ],
+   "fdcId": 171711,
+   "usda": "Blueberries, raw",
+   "nutrients": {
+    "kcal": 57,
+    "protein": 0.7,
+    "carbs": 12.1,
+    "sugars": 10,
+    "fat": 0.3,
+    "fiber": 2.4,
+    "salt": 0
+   }
+  },
+  {
+   "id": "jezyny",
+   "name": "Jeżyny",
+   "aliases": [],
+   "fdcId": 173946,
+   "usda": "Blackberries, raw",
+   "nutrients": {
+    "kcal": 43,
+    "protein": 1.4,
+    "carbs": 4.3,
+    "sugars": 4.9,
+    "fat": 0.5,
+    "fiber": 5.3,
+    "salt": 0
+   }
+  },
+  {
+   "id": "porzeczki-czerwone",
+   "name": "Porzeczki czerwone",
+   "aliases": [],
+   "fdcId": 173964,
+   "usda": "Currants, red and white, raw",
+   "nutrients": {
+    "kcal": 56,
+    "protein": 1.4,
+    "carbs": 9.5,
+    "sugars": 7.4,
+    "fat": 0.2,
+    "fiber": 4.3,
+    "salt": 0
+   }
+  },
+  {
+   "id": "porzeczki-czarne",
+   "name": "Porzeczki czarne",
+   "aliases": [],
+   "fdcId": 173963,
+   "usda": "Currants, european black, raw",
+   "nutrients": {
+    "kcal": 63,
+    "protein": 1.4,
+    "carbs": 15.4,
+    "sugars": null,
+    "fat": 0.4,
+    "fiber": null,
+    "salt": 0.01
+   }
+  },
+  {
+   "id": "winogrona",
+   "name": "Winogrona",
+   "aliases": [],
+   "fdcId": 174683,
+   "usda": "Grapes, red or green (European type, such as Thompson seedless), raw",
+   "nutrients": {
+    "kcal": 69,
+    "protein": 0.7,
+    "carbs": 17.2,
+    "sugars": 15.5,
+    "fat": 0.2,
+    "fiber": 0.9,
+    "salt": 0.01
+   }
+  },
+  {
+   "id": "arbuz",
+   "name": "Arbuz",
+   "aliases": [],
+   "fdcId": 167765,
+   "usda": "Watermelon, raw",
+   "nutrients": {
+    "kcal": 30,
+    "protein": 0.6,
+    "carbs": 7.2,
+    "sugars": 6.2,
+    "fat": 0.2,
+    "fiber": 0.4,
+    "salt": 0
+   }
+  },
+  {
+   "id": "melon",
+   "name": "Melon",
+   "aliases": [
+    "kantalupa"
+   ],
+   "fdcId": 169092,
+   "usda": "Melons, cantaloupe, raw",
+   "nutrients": {
+    "kcal": 34,
+    "protein": 0.8,
+    "carbs": 7.3,
+    "sugars": 7.9,
+    "fat": 0.2,
+    "fiber": 0.9,
+    "salt": 0.04
+   }
+  },
+  {
+   "id": "ananas",
+   "name": "Ananas",
+   "aliases": [],
+   "fdcId": 169124,
+   "usda": "Pineapple, raw, all varieties",
+   "nutrients": {
+    "kcal": 50,
+    "protein": 0.5,
+    "carbs": 11.7,
+    "sugars": 9.9,
+    "fat": 0.1,
+    "fiber": 1.4,
+    "salt": 0
+   }
+  },
+  {
+   "id": "kiwi",
+   "name": "Kiwi",
+   "aliases": [],
+   "fdcId": 168153,
+   "usda": "Kiwifruit, green, raw",
+   "nutrients": {
+    "kcal": 61,
+    "protein": 1.1,
+    "carbs": 11.7,
+    "sugars": 9,
+    "fat": 0.5,
+    "fiber": 3,
+    "salt": 0.01
+   }
+  },
+  {
+   "id": "mango",
+   "name": "Mango",
+   "aliases": [],
+   "fdcId": 169910,
+   "usda": "Mangos, raw",
+   "nutrients": {
+    "kcal": 60,
+    "protein": 0.8,
+    "carbs": 13.4,
+    "sugars": 13.7,
+    "fat": 0.4,
+    "fiber": 1.6,
+    "salt": 0
+   }
+  },
+  {
+   "id": "granat",
+   "name": "Granat",
+   "aliases": [],
+   "fdcId": 169134,
+   "usda": "Pomegranates, raw",
+   "nutrients": {
+    "kcal": 83,
+    "protein": 1.7,
+    "carbs": 14.7,
+    "sugars": 13.7,
+    "fat": 1.2,
+    "fiber": 4,
+    "salt": 0.01
+   }
+  },
+  {
+   "id": "rodzynki",
+   "name": "Rodzynki",
+   "aliases": [],
+   "fdcId": 168165,
+   "usda": "Raisins, dark, seedless (Includes foods for USDA's Food Distribution Program)",
+   "nutrients": {
+    "kcal": 299,
+    "protein": 3.3,
+    "carbs": 74.8,
+    "sugars": 65.2,
+    "fat": 0.3,
+    "fiber": 4.5,
+    "salt": 0.07
+   }
+  },
+  {
+   "id": "sliwki-suszone",
+   "name": "Śliwki suszone",
+   "aliases": [],
+   "fdcId": 168162,
+   "usda": "Plums, dried (prunes), uncooked",
+   "nutrients": {
+    "kcal": 240,
+    "protein": 2.2,
+    "carbs": 56.8,
+    "sugars": 38.1,
+    "fat": 0.4,
+    "fiber": 7.1,
+    "salt": 0.01
+   }
+  },
+  {
+   "id": "daktyle",
+   "name": "Daktyle",
+   "aliases": [],
+   "fdcId": 168191,
+   "usda": "Dates, medjool",
+   "nutrients": {
+    "kcal": 277,
+    "protein": 1.8,
+    "carbs": 68.3,
+    "sugars": 66.5,
+    "fat": 0.2,
+    "fiber": 6.7,
+    "salt": 0
+   }
+  },
+  {
+   "id": "figi-suszone",
+   "name": "Figi suszone",
+   "aliases": [],
+   "fdcId": 174665,
+   "usda": "Figs, dried, uncooked",
+   "nutrients": {
+    "kcal": 249,
+    "protein": 3.3,
+    "carbs": 54.1,
+    "sugars": 47.9,
+    "fat": 0.9,
+    "fiber": 9.8,
+    "salt": 0.03
+   }
+  },
+  {
+   "id": "platki-owsiane",
+   "name": "Płatki owsiane",
+   "aliases": [
+    "owsianka"
+   ],
+   "fdcId": 173904,
+   "usda": "Cereals, oats, regular and quick, not fortified, dry",
+   "nutrients": {
+    "kcal": 379,
+    "protein": 13.2,
+    "carbs": 57.6,
+    "sugars": 1,
+    "fat": 6.5,
+    "fiber": 10.1,
+    "salt": 0.02
+   }
+  },
+  {
+   "id": "ryz-bialy",
+   "name": "Ryż biały (suchy)",
+   "aliases": [
+    "ryż"
+   ],
+   "fdcId": 169756,
+   "usda": "Rice, white, long-grain, regular, raw, unenriched",
+   "nutrients": {
+    "kcal": 365,
+    "protein": 7.1,
+    "carbs": 78.7,
+    "sugars": 0.1,
+    "fat": 0.7,
+    "fiber": 1.3,
+    "salt": 0.01
+   }
+  },
+  {
+   "id": "ryz-bialy-gotowany",
+   "name": "Ryż biały gotowany",
+   "aliases": [
+    "ryż"
+   ],
+   "fdcId": 169757,
+   "usda": "Rice, white, long-grain, regular, unenriched, cooked without salt",
+   "nutrients": {
+    "kcal": 130,
+    "protein": 2.7,
+    "carbs": 27.8,
+    "sugars": 0.1,
+    "fat": 0.3,
+    "fiber": 0.4,
+    "salt": 0
+   }
+  },
+  {
+   "id": "ryz-brazowy",
+   "name": "Ryż brązowy (suchy)",
+   "aliases": [
+    "ryż"
+   ],
+   "fdcId": 169703,
+   "usda": "Rice, brown, long-grain, raw (Includes foods for USDA's Food Distribution Program)",
+   "nutrients": {
+    "kcal": 367,
+    "protein": 7.5,
+    "carbs": 72.7,
+    "sugars": 0.7,
+    "fat": 3.2,
+    "fiber": 3.6,
+    "salt": 0.01
+   }
+  },
+  {
+   "id": "kasza-gryczana",
+   "name": "Kasza gryczana (sucha)",
+   "aliases": [
+    "gryka"
+   ],
+   "fdcId": 170685,
+   "usda": "Buckwheat groats, roasted, dry",
+   "nutrients": {
+    "kcal": 346,
+    "protein": 11.7,
+    "carbs": 64.7,
+    "sugars": null,
+    "fat": 2.7,
+    "fiber": 10.3,
+    "salt": 0.03
+   }
+  },
+  {
+   "id": "kasza-jeczmienna",
+   "name": "Kasza jęczmienna / pęczak (sucha)",
+   "aliases": [
+    "pęczak"
+   ],
+   "fdcId": 170284,
+   "usda": "Barley, pearled, raw",
+   "nutrients": {
+    "kcal": 352,
+    "protein": 9.9,
+    "carbs": 62.1,
+    "sugars": 0.8,
+    "fat": 1.2,
+    "fiber": 15.6,
+    "salt": 0.02
+   }
+  },
+  {
+   "id": "kasza-jaglana",
+   "name": "Kasza jaglana (sucha)",
+   "aliases": [
+    "proso"
+   ],
+   "fdcId": 169702,
+   "usda": "Millet, raw",
+   "nutrients": {
+    "kcal": 378,
+    "protein": 11,
+    "carbs": 64.4,
+    "sugars": null,
+    "fat": 4.2,
+    "fiber": 8.5,
+    "salt": 0.01
+   }
+  },
+  {
+   "id": "kuskus",
+   "name": "Kuskus (suchy)",
+   "aliases": [],
+   "fdcId": 169699,
+   "usda": "Couscous, dry",
+   "nutrients": {
+    "kcal": 376,
+    "protein": 12.8,
+    "carbs": 72.4,
+    "sugars": null,
+    "fat": 0.6,
+    "fiber": 5,
+    "salt": 0.03
+   }
+  },
+  {
+   "id": "bulgur",
+   "name": "Bulgur (suchy)",
+   "aliases": [],
+   "fdcId": 170688,
+   "usda": "Bulgur, dry",
+   "nutrients": {
+    "kcal": 342,
+    "protein": 12.3,
+    "carbs": 63.4,
+    "sugars": 0.4,
+    "fat": 1.3,
+    "fiber": 12.5,
+    "salt": 0.04
+   }
+  },
+  {
+   "id": "komosa",
+   "name": "Komosa ryżowa (sucha)",
+   "aliases": [
+    "quinoa"
+   ],
+   "fdcId": 168874,
+   "usda": "Quinoa, uncooked",
+   "nutrients": {
+    "kcal": 368,
+    "protein": 14.1,
+    "carbs": 57.2,
+    "sugars": null,
+    "fat": 6.1,
+    "fiber": 7,
+    "salt": 0.01
+   }
+  },
+  {
+   "id": "makaron",
+   "name": "Makaron (suchy)",
+   "aliases": [
+    "makaron",
+    "pszenny"
+   ],
+   "fdcId": 168927,
+   "usda": "Pasta, dry, unenriched",
+   "nutrients": {
+    "kcal": 371,
+    "protein": 13,
+    "carbs": 71.5,
+    "sugars": 2.7,
+    "fat": 1.5,
+    "fiber": 3.2,
+    "salt": 0.02
+   }
+  },
+  {
+   "id": "maka-pszenna",
+   "name": "Mąka pszenna",
+   "aliases": [
+    "mąka"
+   ],
+   "fdcId": 169761,
+   "usda": "Wheat flour, white, all-purpose, unenriched",
+   "nutrients": {
+    "kcal": 364,
+    "protein": 10.3,
+    "carbs": 73.6,
+    "sugars": 0.3,
+    "fat": 1,
+    "fiber": 2.7,
+    "salt": 0.01
+   }
+  },
+  {
+   "id": "chleb-zytni",
+   "name": "Chleb żytni",
+   "aliases": [
+    "chleb"
+   ],
+   "fdcId": 172684,
+   "usda": "Bread, rye",
+   "nutrients": {
+    "kcal": 259,
+    "protein": 8.5,
+    "carbs": 42.5,
+    "sugars": 3.9,
+    "fat": 3.3,
+    "fiber": 5.8,
+    "salt": 1.51
+   }
+  },
+  {
+   "id": "chleb-pelnoziarnisty",
+   "name": "Chleb pełnoziarnisty",
+   "aliases": [
+    "chleb"
+   ],
+   "fdcId": 172688,
+   "usda": "Bread, whole-wheat, commercially prepared",
+   "nutrients": {
+    "kcal": 252,
+    "protein": 12.5,
+    "carbs": 36.7,
+    "sugars": 4.3,
+    "fat": 3.5,
+    "fiber": 6,
+    "salt": 1.14
+   }
+  },
+  {
+   "id": "soczewica",
+   "name": "Soczewica (sucha)",
+   "aliases": [],
+   "fdcId": 172420,
+   "usda": "Lentils, raw",
+   "nutrients": {
+    "kcal": 352,
+    "protein": 24.6,
+    "carbs": 52.7,
+    "sugars": 2,
+    "fat": 1.1,
+    "fiber": 10.7,
+    "salt": 0.02
+   }
+  },
+  {
+   "id": "ciecierzyca",
+   "name": "Ciecierzyca (sucha)",
+   "aliases": [
+    "cieciorka"
+   ],
+   "fdcId": 173756,
+   "usda": "Chickpeas (garbanzo beans, bengal gram), mature seeds, raw",
+   "nutrients": {
+    "kcal": 378,
+    "protein": 20.5,
+    "carbs": 50.8,
+    "sugars": 10.7,
+    "fat": 6,
+    "fiber": 12.2,
+    "salt": 0.06
+   }
+  },
+  {
+   "id": "fasola-czerwona",
+   "name": "Fasola czerwona (sucha)",
+   "aliases": [
+    "fasola"
+   ],
+   "fdcId": 173744,
+   "usda": "Beans, kidney, red, mature seeds, raw",
+   "nutrients": {
+    "kcal": 337,
+    "protein": 22.5,
+    "carbs": 46.1,
+    "sugars": 2.1,
+    "fat": 1.1,
+    "fiber": 15.2,
+    "salt": 0.03
+   }
+  },
+  {
+   "id": "fasola-biala",
+   "name": "Fasola biała (sucha)",
+   "aliases": [
+    "fasola"
+   ],
+   "fdcId": 175202,
+   "usda": "Beans, white, mature seeds, raw",
+   "nutrients": {
+    "kcal": 333,
+    "protein": 23.4,
+    "carbs": 45.1,
+    "sugars": 2.1,
+    "fat": 0.9,
+    "fiber": 15.2,
+    "salt": 0.04
+   }
+  },
+  {
+   "id": "jajko",
+   "name": "Jajko kurze",
+   "aliases": [
+    "jajka",
+    "jaja"
+   ],
+   "fdcId": 171287,
+   "usda": "Egg, whole, raw, fresh",
+   "nutrients": {
+    "kcal": 143,
+    "protein": 12.6,
+    "carbs": 0.7,
+    "sugars": 0.4,
+    "fat": 9.5,
+    "fiber": 0,
+    "salt": 0.36
+   },
+   "piece": {
+    "label": "średnia sztuka",
+    "size": 44
+   }
+  },
+  {
+   "id": "mleko-2",
+   "name": "Mleko 2%",
+   "aliases": [
+    "mleko"
+   ],
+   "fdcId": 171267,
+   "usda": "Milk, reduced fat, fluid, 2% milkfat, with added vitamin A and vitamin D",
+   "nutrients": {
+    "kcal": 50,
+    "protein": 3.3,
+    "carbs": 4.8,
+    "sugars": 5.1,
+    "fat": 2,
+    "fiber": 0,
+    "salt": 0.12
+   }
+  },
+  {
+   "id": "piers-kurczaka",
+   "name": "Pierś z kurczaka (surowa)",
+   "aliases": [
+    "kurczak",
+    "filet"
+   ],
+   "fdcId": 171077,
+   "usda": "Chicken, broiler or fryers, breast, skinless, boneless, meat only, raw",
+   "nutrients": {
+    "kcal": 120,
+    "protein": 22.5,
+    "carbs": 0,
+    "sugars": 0,
+    "fat": 2.6,
+    "fiber": 0,
+    "salt": 0.11
+   }
+  },
+  {
+   "id": "losos",
+   "name": "Łosoś atlantycki (surowy)",
+   "aliases": [
+    "łosoś",
+    "ryba"
+   ],
+   "fdcId": 175167,
+   "usda": "Fish, salmon, Atlantic, farmed, raw",
+   "nutrients": {
+    "kcal": 208,
+    "protein": 20.4,
+    "carbs": 0,
+    "sugars": 0,
+    "fat": 13.4,
+    "fiber": 0,
+    "salt": 0.15
+   }
+  },
+  {
+   "id": "dorsz",
+   "name": "Dorsz (surowy)",
+   "aliases": [
+    "ryba"
+   ],
+   "fdcId": 171955,
+   "usda": "Fish, cod, Atlantic, raw",
+   "nutrients": {
+    "kcal": 82,
+    "protein": 17.8,
+    "carbs": 0,
+    "sugars": 0,
+    "fat": 0.7,
+    "fiber": 0,
+    "salt": 0.14
+   }
+  },
+  {
+   "id": "wolowina-mielona",
+   "name": "Wołowina mielona 20% tłuszczu (surowa)",
+   "aliases": [
+    "mięso",
+    "mielone"
+   ],
+   "fdcId": 174036,
+   "usda": "Beef, ground, 80% lean meat / 20% fat, raw",
+   "nutrients": {
+    "kcal": 254,
+    "protein": 17.2,
+    "carbs": 0,
+    "sugars": 0,
+    "fat": 20,
+    "fiber": 0,
+    "salt": 0.17
+   }
+  },
+  {
+   "id": "maslo",
+   "name": "Masło",
+   "aliases": [],
+   "fdcId": 173410,
+   "usda": "Butter, salted",
+   "nutrients": {
+    "kcal": 717,
+    "protein": 0.9,
+    "carbs": 0.1,
+    "sugars": 0.1,
+    "fat": 81.1,
+    "fiber": 0,
+    "salt": 1.61
+   }
+  },
+  {
+   "id": "migdaly",
+   "name": "Migdały",
+   "aliases": [],
+   "fdcId": 170567,
+   "usda": "Nuts, almonds",
+   "nutrients": {
+    "kcal": 579,
+    "protein": 21.2,
+    "carbs": 9.1,
+    "sugars": 4.4,
+    "fat": 49.9,
+    "fiber": 12.5,
+    "salt": 0
+   }
+  },
+  {
+   "id": "orzechy-wloskie",
+   "name": "Orzechy włoskie",
+   "aliases": [],
+   "fdcId": 170187,
+   "usda": "Nuts, walnuts, english",
+   "nutrients": {
+    "kcal": 654,
+    "protein": 15.2,
+    "carbs": 7,
+    "sugars": 2.6,
+    "fat": 65.2,
+    "fiber": 6.7,
+    "salt": 0.01
+   }
+  },
+  {
+   "id": "orzechy-laskowe",
+   "name": "Orzechy laskowe",
+   "aliases": [],
+   "fdcId": 170581,
+   "usda": "Nuts, hazelnuts or filberts",
+   "nutrients": {
+    "kcal": 628,
+    "protein": 15,
+    "carbs": 7,
+    "sugars": 4.3,
+    "fat": 60.8,
+    "fiber": 9.7,
+    "salt": 0
+   }
+  },
+  {
+   "id": "nerkowce",
+   "name": "Orzechy nerkowca",
+   "aliases": [
+    "nerkowce"
+   ],
+   "fdcId": 170162,
+   "usda": "Nuts, cashew nuts, raw",
+   "nutrients": {
+    "kcal": 553,
+    "protein": 18.2,
+    "carbs": 26.9,
+    "sugars": 5.9,
+    "fat": 43.9,
+    "fiber": 3.3,
+    "salt": 0.03
+   }
+  },
+  {
+   "id": "orzeszki-ziemne",
+   "name": "Orzeszki ziemne",
+   "aliases": [
+    "arachidowe"
+   ],
+   "fdcId": 172430,
+   "usda": "Peanuts, all types, raw",
+   "nutrients": {
+    "kcal": 567,
+    "protein": 25.8,
+    "carbs": 7.6,
+    "sugars": 4.7,
+    "fat": 49.2,
+    "fiber": 8.5,
+    "salt": 0.05
+   }
+  },
+  {
+   "id": "slonecznik",
+   "name": "Pestki słonecznika",
+   "aliases": [
+    "słonecznik"
+   ],
+   "fdcId": 170562,
+   "usda": "Seeds, sunflower seed kernels, dried",
+   "nutrients": {
+    "kcal": 584,
+    "protein": 20.8,
+    "carbs": 11.4,
+    "sugars": 2.6,
+    "fat": 51.5,
+    "fiber": 8.6,
+    "salt": 0.02
+   }
+  },
+  {
+   "id": "pestki-dyni",
+   "name": "Pestki dyni",
+   "aliases": [],
+   "fdcId": 170556,
+   "usda": "Seeds, pumpkin and squash seed kernels, dried",
+   "nutrients": {
+    "kcal": 559,
+    "protein": 30.2,
+    "carbs": 4.7,
+    "sugars": 1.4,
+    "fat": 49.1,
+    "fiber": 6,
+    "salt": 0.02
+   }
+  },
+  {
+   "id": "siemie-lniane",
+   "name": "Siemię lniane",
+   "aliases": [
+    "len"
+   ],
+   "fdcId": 169414,
+   "usda": "Seeds, flaxseed",
+   "nutrients": {
+    "kcal": 534,
+    "protein": 18.3,
+    "carbs": 1.6,
+    "sugars": 1.6,
+    "fat": 42.2,
+    "fiber": 27.3,
+    "salt": 0.08
+   }
+  },
+  {
+   "id": "chia",
+   "name": "Nasiona chia",
+   "aliases": [],
+   "fdcId": 170554,
+   "usda": "Seeds, chia seeds, dried",
+   "nutrients": {
+    "kcal": 486,
+    "protein": 16.5,
+    "carbs": 7.7,
+    "sugars": null,
+    "fat": 30.7,
+    "fiber": 34.4,
+    "salt": 0.04
+   }
+  },
+  {
+   "id": "oliwa",
+   "name": "Oliwa z oliwek",
+   "aliases": [],
+   "fdcId": 171413,
+   "usda": "Oil, olive, salad or cooking",
+   "nutrients": {
+    "kcal": 884,
+    "protein": 0,
+    "carbs": 0,
+    "sugars": 0,
+    "fat": 100,
+    "fiber": 0,
+    "salt": 0.01
+   }
+  },
+  {
+   "id": "olej-rzepakowy",
+   "name": "Olej rzepakowy",
+   "aliases": [
+    "olej"
+   ],
+   "fdcId": 172336,
+   "usda": "Oil, canola",
+   "nutrients": {
+    "kcal": 884,
+    "protein": 0,
+    "carbs": 0,
+    "sugars": 0,
+    "fat": 100,
+    "fiber": 0,
+    "salt": 0
+   }
+  },
+  {
+   "id": "miod",
+   "name": "Miód",
+   "aliases": [],
+   "fdcId": 169640,
+   "usda": "Honey",
+   "nutrients": {
+    "kcal": 304,
+    "protein": 0.3,
+    "carbs": 82.2,
+    "sugars": 82.1,
+    "fat": 0,
+    "fiber": 0.2,
+    "salt": 0.01
+   }
+  },
+  {
+   "id": "cukier",
+   "name": "Cukier",
+   "aliases": [
+    "cukier",
+    "biały"
+   ],
+   "fdcId": 169655,
+   "usda": "Sugars, granulated",
+   "nutrients": {
+    "kcal": 387,
+    "protein": 0,
+    "carbs": 100,
+    "sugars": 99.8,
+    "fat": 0,
+    "fiber": 0,
+    "salt": 0
+   }
+  }
+ ]
 }
