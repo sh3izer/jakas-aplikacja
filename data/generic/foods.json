@@ -1,5 +1,5 @@
 {
- "about": "Lista produktów ogólnych. Nazwa polska + opis z tabel USDA FoodData Central (SR Legacy). Wartości wpisuje skrypt scripts/build-generic.mts z oficjalnego pliku USDA — nie wpisuj ich ręcznie.",
+ "about": "Lista produktów ogólnych. Nazwa polska + opis z tabel USDA FoodData Central (SR Legacy). Wartości wpisuje skrypt scripts/build-generic.mts z oficjalnego pliku USDA — nie wpisuj ich ręcznie. Pole „match” (opcjonalne): wszystkie słowa muszą wystąpić w opisie USDA; wybierany jest najkrótszy pasujący opis.",
  "items": [
   {
    "id": "cebula",
@@ -521,7 +521,7 @@
    "id": "rodzynki",
    "name": "Rodzynki",
    "aliases": [],
-   "usda": "Raisins, seedless"
+   "usda": "Raisins, dark, seedless"
   },
   {
    "id": "sliwki-suszone",
@@ -684,7 +684,11 @@
    "id": "groch",
    "name": "Groch łuskany (suchy)",
    "aliases": [],
-   "usda": "Peas, split, mature seeds, raw"
+   "usda": "Peas, split, mature seeds",
+   "match": [
+    "Peas, split",
+    "raw"
+   ]
   },
   {
    "id": "jajko",
@@ -711,7 +715,13 @@
     "kurczak",
     "filet"
    ],
-   "usda": "Chicken, broilers or fryers, breast, meat only, raw"
+   "usda": "Chicken breast, meat only, raw",
+   "match": [
+    "Chicken",
+    "breast",
+    "meat only",
+    "raw"
+   ]
   },
   {
    "id": "losos",

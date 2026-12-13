@@ -56,7 +56,7 @@ function parseCsv(text: string): Record<string, string>[] {
 
 const csv = (name: string) => parseCsv(readFileSync(join(dir, name), 'utf8'));
 
-interface Wanted { id: string; name: string; aliases?: string[]; usda: string; piece?: boolean }
+interface Wanted { id: string; name: string; aliases?: string[]; usda: string; match?: string[]; piece?: boolean }
 const wanted: Wanted[] = JSON.parse(readFileSync(join(root, 'data/generic/foods.json'), 'utf8')).items;
 
 const foods = csv('food.csv');
@@ -68,11 +68,13 @@ const misses: string[] = [];
 const chosen = new Map<string, { fdcId: string; description: string }>();
 for (const w of wanted) {
   const exact = foods.find((f) => f.description === w.usda);
-  const prefixed = foods.filter((f) => f.description.startsWith(w.usda)).sort((a, b) => a.description.length - b.description.length);
-  const hit = exact ?? prefixed[0];
+  const candidates = w.match
+    ? foods.filter((f) => w.match!.every((m) => f.description.toLowerCase().includes(m.toLowerCase())))
+    : foods.filter((f) => f.description.startsWith(w.usda));
+  const hit = exact ?? candidates.sort((a, b) => a.description.length - b.description.length)[0];
   if (!hit) {
-    const word = w.usda.split(/[ ,]/)[0];
-    const near = foods.filter((f) => f.description.startsWith(word)).slice(0, 8).map((f) => `      ${f.description}`);
+    const word = (w.match?.[0] ?? w.usda.split(/[ ,]/)[0]).toLowerCase();
+    const near = foods.filter((f) => f.description.toLowerCase().includes(word) && f.description.includes('raw')).slice(0, 12).map((f) => `      ${f.description}`);
     misses.push(`  ${w.id}: "${w.usda}" not found. Similar:\n${near.join('\n') || '      (none)'}`);
     continue;
   }
