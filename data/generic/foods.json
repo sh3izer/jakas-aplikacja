@@ -1,0 +1,840 @@
+{
+ "about": "Lista produktów ogólnych. Nazwa polska + opis z tabel USDA FoodData Central (SR Legacy). Wartości wpisuje skrypt scripts/build-generic.mts z oficjalnego pliku USDA — nie wpisuj ich ręcznie.",
+ "items": [
+  {
+   "id": "cebula",
+   "name": "Cebula",
+   "aliases": [
+    "cebula",
+    "biała",
+    "żółta"
+   ],
+   "usda": "Onions, raw",
+   "piece": true
+  },
+  {
+   "id": "cebula-czerwona",
+   "name": "Cebula czerwona",
+   "aliases": [],
+   "usda": "Onions, raw",
+   "piece": true
+  },
+  {
+   "id": "dymka",
+   "name": "Szczypior / dymka",
+   "aliases": [
+    "cebulka",
+    "dymka",
+    "szczypiorek"
+   ],
+   "usda": "Onions, spring or scallions (includes tops and bulb), raw"
+  },
+  {
+   "id": "czosnek",
+   "name": "Czosnek",
+   "aliases": [
+    "ząbek"
+   ],
+   "usda": "Garlic, raw"
+  },
+  {
+   "id": "papryka-czerwona",
+   "name": "Papryka czerwona",
+   "aliases": [
+    "papryka",
+    "słodka"
+   ],
+   "usda": "Peppers, sweet, red, raw",
+   "piece": true
+  },
+  {
+   "id": "papryka-zielona",
+   "name": "Papryka zielona",
+   "aliases": [],
+   "usda": "Peppers, sweet, green, raw",
+   "piece": true
+  },
+  {
+   "id": "papryka-zolta",
+   "name": "Papryka żółta",
+   "aliases": [],
+   "usda": "Peppers, sweet, yellow, raw",
+   "piece": true
+  },
+  {
+   "id": "pomidor",
+   "name": "Pomidor",
+   "aliases": [
+    "pomidory"
+   ],
+   "usda": "Tomatoes, red, ripe, raw, year round average",
+   "piece": true
+  },
+  {
+   "id": "pomidorki-koktajlowe",
+   "name": "Pomidorki koktajlowe",
+   "aliases": [
+    "cherry"
+   ],
+   "usda": "Tomatoes, red, ripe, raw, year round average"
+  },
+  {
+   "id": "ogorek",
+   "name": "Ogórek",
+   "aliases": [
+    "ogórek",
+    "zielony",
+    "świeży"
+   ],
+   "usda": "Cucumber, with peel, raw",
+   "piece": true
+  },
+  {
+   "id": "ogorek-kiszony",
+   "name": "Ogórek kiszony",
+   "aliases": [
+    "ogórki",
+    "kiszone",
+    "konserwowe"
+   ],
+   "usda": "Pickles, cucumber, dill or kosher dill",
+   "piece": true
+  },
+  {
+   "id": "kapusta-kiszona",
+   "name": "Kapusta kiszona",
+   "aliases": [],
+   "usda": "Sauerkraut, canned, solids and liquids"
+  },
+  {
+   "id": "marchew",
+   "name": "Marchew",
+   "aliases": [
+    "marchewka"
+   ],
+   "usda": "Carrots, raw",
+   "piece": true
+  },
+  {
+   "id": "ziemniaki",
+   "name": "Ziemniaki surowe",
+   "aliases": [
+    "ziemniak",
+    "kartofle"
+   ],
+   "usda": "Potatoes, flesh and skin, raw",
+   "piece": true
+  },
+  {
+   "id": "ziemniaki-gotowane",
+   "name": "Ziemniaki gotowane",
+   "aliases": [
+    "ziemniak",
+    "kartofle"
+   ],
+   "usda": "Potatoes, boiled, cooked without skin, flesh, without salt"
+  },
+  {
+   "id": "batat",
+   "name": "Batat",
+   "aliases": [
+    "słodki",
+    "ziemniak"
+   ],
+   "usda": "Sweet potato, raw, unprepared",
+   "piece": true
+  },
+  {
+   "id": "kapusta-biala",
+   "name": "Kapusta biała",
+   "aliases": [
+    "kapusta"
+   ],
+   "usda": "Cabbage, raw"
+  },
+  {
+   "id": "kapusta-czerwona",
+   "name": "Kapusta czerwona",
+   "aliases": [],
+   "usda": "Cabbage, red, raw"
+  },
+  {
+   "id": "kalafior",
+   "name": "Kalafior",
+   "aliases": [],
+   "usda": "Cauliflower, raw"
+  },
+  {
+   "id": "brokul",
+   "name": "Brokuł",
+   "aliases": [
+    "brokuły"
+   ],
+   "usda": "Broccoli, raw"
+  },
+  {
+   "id": "salata-lodowa",
+   "name": "Sałata lodowa",
+   "aliases": [
+    "sałata"
+   ],
+   "usda": "Lettuce, iceberg (includes crisphead types), raw"
+  },
+  {
+   "id": "salata-zielona",
+   "name": "Sałata zielona",
+   "aliases": [
+    "sałata",
+    "masłowa"
+   ],
+   "usda": "Lettuce, green leaf, raw"
+  },
+  {
+   "id": "szpinak",
+   "name": "Szpinak",
+   "aliases": [],
+   "usda": "Spinach, raw"
+  },
+  {
+   "id": "jarmuz",
+   "name": "Jarmuż",
+   "aliases": [],
+   "usda": "Kale, raw"
+  },
+  {
+   "id": "por",
+   "name": "Por",
+   "aliases": [],
+   "usda": "Leeks, (bulb and lower leaf-portion), raw",
+   "piece": true
+  },
+  {
+   "id": "seler-naciowy",
+   "name": "Seler naciowy",
+   "aliases": [],
+   "usda": "Celery, raw"
+  },
+  {
+   "id": "seler-korzen",
+   "name": "Seler korzeniowy",
+   "aliases": [
+    "seler"
+   ],
+   "usda": "Celeriac, raw"
+  },
+  {
+   "id": "rzodkiewka",
+   "name": "Rzodkiewka",
+   "aliases": [
+    "rzodkiewki"
+   ],
+   "usda": "Radishes, raw"
+  },
+  {
+   "id": "burak",
+   "name": "Burak",
+   "aliases": [
+    "buraki",
+    "ćwikła"
+   ],
+   "usda": "Beets, raw",
+   "piece": true
+  },
+  {
+   "id": "cukinia",
+   "name": "Cukinia",
+   "aliases": [],
+   "usda": "Squash, summer, zucchini, includes skin, raw",
+   "piece": true
+  },
+  {
+   "id": "baklazan",
+   "name": "Bakłażan",
+   "aliases": [
+    "oberżyna"
+   ],
+   "usda": "Eggplant, raw",
+   "piece": true
+  },
+  {
+   "id": "pieczarki",
+   "name": "Pieczarki",
+   "aliases": [
+    "grzyby"
+   ],
+   "usda": "Mushrooms, white, raw"
+  },
+  {
+   "id": "groszek",
+   "name": "Groszek zielony",
+   "aliases": [
+    "groszek"
+   ],
+   "usda": "Peas, green, raw"
+  },
+  {
+   "id": "fasolka-szparagowa",
+   "name": "Fasolka szparagowa",
+   "aliases": [],
+   "usda": "Beans, snap, green, raw"
+  },
+  {
+   "id": "kukurydza",
+   "name": "Kukurydza",
+   "aliases": [
+    "kukurydza",
+    "słodka"
+   ],
+   "usda": "Corn, sweet, yellow, raw"
+  },
+  {
+   "id": "dynia",
+   "name": "Dynia",
+   "aliases": [],
+   "usda": "Pumpkin, raw"
+  },
+  {
+   "id": "szparagi",
+   "name": "Szparagi",
+   "aliases": [],
+   "usda": "Asparagus, raw"
+  },
+  {
+   "id": "brukselka",
+   "name": "Brukselka",
+   "aliases": [],
+   "usda": "Brussels sprouts, raw"
+  },
+  {
+   "id": "pietruszka-natka",
+   "name": "Natka pietruszki",
+   "aliases": [
+    "pietruszka"
+   ],
+   "usda": "Parsley, fresh"
+  },
+  {
+   "id": "pietruszka-korzen",
+   "name": "Pietruszka korzeń",
+   "aliases": [],
+   "usda": "Parsnips, raw",
+   "piece": true
+  },
+  {
+   "id": "koperek",
+   "name": "Koperek",
+   "aliases": [
+    "koper"
+   ],
+   "usda": "Dill weed, fresh"
+  },
+  {
+   "id": "awokado",
+   "name": "Awokado",
+   "aliases": [],
+   "usda": "Avocados, raw, all commercial varieties",
+   "piece": true
+  },
+  {
+   "id": "jablko",
+   "name": "Jabłko",
+   "aliases": [
+    "jabłka"
+   ],
+   "usda": "Apples, raw, with skin",
+   "piece": true
+  },
+  {
+   "id": "banan",
+   "name": "Banan",
+   "aliases": [
+    "banany"
+   ],
+   "usda": "Bananas, raw",
+   "piece": true
+  },
+  {
+   "id": "pomarancza",
+   "name": "Pomarańcza",
+   "aliases": [
+    "pomarańcze"
+   ],
+   "usda": "Oranges, raw, all commercial varieties",
+   "piece": true
+  },
+  {
+   "id": "mandarynka",
+   "name": "Mandarynka",
+   "aliases": [
+    "mandarynki"
+   ],
+   "usda": "Tangerines, (mandarin oranges), raw",
+   "piece": true
+  },
+  {
+   "id": "cytryna",
+   "name": "Cytryna",
+   "aliases": [],
+   "usda": "Lemons, raw, without peel",
+   "piece": true
+  },
+  {
+   "id": "grejpfrut",
+   "name": "Grejpfrut",
+   "aliases": [],
+   "usda": "Grapefruit, raw, pink and red, all areas",
+   "piece": true
+  },
+  {
+   "id": "gruszka",
+   "name": "Gruszka",
+   "aliases": [
+    "gruszki"
+   ],
+   "usda": "Pears, raw",
+   "piece": true
+  },
+  {
+   "id": "sliwka",
+   "name": "Śliwka",
+   "aliases": [
+    "śliwki"
+   ],
+   "usda": "Plums, raw",
+   "piece": true
+  },
+  {
+   "id": "brzoskwinia",
+   "name": "Brzoskwinia",
+   "aliases": [],
+   "usda": "Peaches, yellow, raw",
+   "piece": true
+  },
+  {
+   "id": "morela",
+   "name": "Morela",
+   "aliases": [],
+   "usda": "Apricots, raw",
+   "piece": true
+  },
+  {
+   "id": "czeresnie",
+   "name": "Czereśnie",
+   "aliases": [],
+   "usda": "Cherries, sweet, raw"
+  },
+  {
+   "id": "wisnie",
+   "name": "Wiśnie",
+   "aliases": [],
+   "usda": "Cherries, sour, red, raw"
+  },
+  {
+   "id": "truskawki",
+   "name": "Truskawki",
+   "aliases": [
+    "truskawka"
+   ],
+   "usda": "Strawberries, raw"
+  },
+  {
+   "id": "maliny",
+   "name": "Maliny",
+   "aliases": [],
+   "usda": "Raspberries, raw"
+  },
+  {
+   "id": "borowki",
+   "name": "Borówki amerykańskie",
+   "aliases": [
+    "jagody",
+    "borówka"
+   ],
+   "usda": "Blueberries, raw"
+  },
+  {
+   "id": "jezyny",
+   "name": "Jeżyny",
+   "aliases": [],
+   "usda": "Blackberries, raw"
+  },
+  {
+   "id": "porzeczki-czerwone",
+   "name": "Porzeczki czerwone",
+   "aliases": [],
+   "usda": "Currants, red and white, raw"
+  },
+  {
+   "id": "porzeczki-czarne",
+   "name": "Porzeczki czarne",
+   "aliases": [],
+   "usda": "Currants, european black, raw"
+  },
+  {
+   "id": "winogrona",
+   "name": "Winogrona",
+   "aliases": [],
+   "usda": "Grapes, red or green (European type, such as Thompson seedless), raw"
+  },
+  {
+   "id": "arbuz",
+   "name": "Arbuz",
+   "aliases": [],
+   "usda": "Watermelon, raw"
+  },
+  {
+   "id": "melon",
+   "name": "Melon",
+   "aliases": [
+    "kantalupa"
+   ],
+   "usda": "Melons, cantaloupe, raw"
+  },
+  {
+   "id": "ananas",
+   "name": "Ananas",
+   "aliases": [],
+   "usda": "Pineapple, raw, all varieties"
+  },
+  {
+   "id": "kiwi",
+   "name": "Kiwi",
+   "aliases": [],
+   "usda": "Kiwifruit, green, raw",
+   "piece": true
+  },
+  {
+   "id": "mango",
+   "name": "Mango",
+   "aliases": [],
+   "usda": "Mangos, raw",
+   "piece": true
+  },
+  {
+   "id": "granat",
+   "name": "Granat",
+   "aliases": [],
+   "usda": "Pomegranates, raw",
+   "piece": true
+  },
+  {
+   "id": "rodzynki",
+   "name": "Rodzynki",
+   "aliases": [],
+   "usda": "Raisins, seedless"
+  },
+  {
+   "id": "sliwki-suszone",
+   "name": "Śliwki suszone",
+   "aliases": [],
+   "usda": "Plums, dried (prunes), uncooked"
+  },
+  {
+   "id": "daktyle",
+   "name": "Daktyle",
+   "aliases": [],
+   "usda": "Dates, medjool"
+  },
+  {
+   "id": "figi-suszone",
+   "name": "Figi suszone",
+   "aliases": [],
+   "usda": "Figs, dried, uncooked"
+  },
+  {
+   "id": "platki-owsiane",
+   "name": "Płatki owsiane",
+   "aliases": [
+    "owsianka"
+   ],
+   "usda": "Cereals, oats, regular and quick, not fortified, dry"
+  },
+  {
+   "id": "ryz-bialy",
+   "name": "Ryż biały (suchy)",
+   "aliases": [
+    "ryż"
+   ],
+   "usda": "Rice, white, long-grain, regular, raw, unenriched"
+  },
+  {
+   "id": "ryz-bialy-gotowany",
+   "name": "Ryż biały gotowany",
+   "aliases": [
+    "ryż"
+   ],
+   "usda": "Rice, white, long-grain, regular, unenriched, cooked without salt"
+  },
+  {
+   "id": "ryz-brazowy",
+   "name": "Ryż brązowy (suchy)",
+   "aliases": [
+    "ryż"
+   ],
+   "usda": "Rice, brown, long-grain, raw"
+  },
+  {
+   "id": "kasza-gryczana",
+   "name": "Kasza gryczana (sucha)",
+   "aliases": [
+    "gryka"
+   ],
+   "usda": "Buckwheat groats, roasted, dry"
+  },
+  {
+   "id": "kasza-jeczmienna",
+   "name": "Kasza jęczmienna / pęczak (sucha)",
+   "aliases": [
+    "pęczak"
+   ],
+   "usda": "Barley, pearled, raw"
+  },
+  {
+   "id": "kasza-jaglana",
+   "name": "Kasza jaglana (sucha)",
+   "aliases": [
+    "proso"
+   ],
+   "usda": "Millet, raw"
+  },
+  {
+   "id": "kuskus",
+   "name": "Kuskus (suchy)",
+   "aliases": [],
+   "usda": "Couscous, dry"
+  },
+  {
+   "id": "bulgur",
+   "name": "Bulgur (suchy)",
+   "aliases": [],
+   "usda": "Bulgur, dry"
+  },
+  {
+   "id": "komosa",
+   "name": "Komosa ryżowa (sucha)",
+   "aliases": [
+    "quinoa"
+   ],
+   "usda": "Quinoa, uncooked"
+  },
+  {
+   "id": "makaron",
+   "name": "Makaron (suchy)",
+   "aliases": [
+    "makaron",
+    "pszenny"
+   ],
+   "usda": "Pasta, dry, unenriched"
+  },
+  {
+   "id": "maka-pszenna",
+   "name": "Mąka pszenna",
+   "aliases": [
+    "mąka"
+   ],
+   "usda": "Wheat flour, white, all-purpose, unenriched"
+  },
+  {
+   "id": "chleb-zytni",
+   "name": "Chleb żytni",
+   "aliases": [
+    "chleb"
+   ],
+   "usda": "Bread, rye"
+  },
+  {
+   "id": "chleb-pelnoziarnisty",
+   "name": "Chleb pełnoziarnisty",
+   "aliases": [
+    "chleb"
+   ],
+   "usda": "Bread, whole-wheat, commercially prepared"
+  },
+  {
+   "id": "soczewica",
+   "name": "Soczewica (sucha)",
+   "aliases": [],
+   "usda": "Lentils, raw"
+  },
+  {
+   "id": "ciecierzyca",
+   "name": "Ciecierzyca (sucha)",
+   "aliases": [
+    "cieciorka"
+   ],
+   "usda": "Chickpeas (garbanzo beans, bengal gram), mature seeds, raw"
+  },
+  {
+   "id": "fasola-czerwona",
+   "name": "Fasola czerwona (sucha)",
+   "aliases": [
+    "fasola"
+   ],
+   "usda": "Beans, kidney, red, mature seeds, raw"
+  },
+  {
+   "id": "fasola-biala",
+   "name": "Fasola biała (sucha)",
+   "aliases": [
+    "fasola"
+   ],
+   "usda": "Beans, white, mature seeds, raw"
+  },
+  {
+   "id": "groch",
+   "name": "Groch łuskany (suchy)",
+   "aliases": [],
+   "usda": "Peas, split, mature seeds, raw"
+  },
+  {
+   "id": "jajko",
+   "name": "Jajko kurze",
+   "aliases": [
+    "jajka",
+    "jaja"
+   ],
+   "usda": "Egg, whole, raw, fresh",
+   "piece": true
+  },
+  {
+   "id": "mleko-2",
+   "name": "Mleko 2%",
+   "aliases": [
+    "mleko"
+   ],
+   "usda": "Milk, reduced fat, fluid, 2% milkfat, with added vitamin A and vitamin D"
+  },
+  {
+   "id": "piers-kurczaka",
+   "name": "Pierś z kurczaka (surowa)",
+   "aliases": [
+    "kurczak",
+    "filet"
+   ],
+   "usda": "Chicken, broilers or fryers, breast, meat only, raw"
+  },
+  {
+   "id": "losos",
+   "name": "Łosoś atlantycki (surowy)",
+   "aliases": [
+    "łosoś",
+    "ryba"
+   ],
+   "usda": "Fish, salmon, Atlantic, farmed, raw"
+  },
+  {
+   "id": "dorsz",
+   "name": "Dorsz (surowy)",
+   "aliases": [
+    "ryba"
+   ],
+   "usda": "Fish, cod, Atlantic, raw"
+  },
+  {
+   "id": "wolowina-mielona",
+   "name": "Wołowina mielona 20% tłuszczu (surowa)",
+   "aliases": [
+    "mięso",
+    "mielone"
+   ],
+   "usda": "Beef, ground, 80% lean meat / 20% fat, raw"
+  },
+  {
+   "id": "maslo",
+   "name": "Masło",
+   "aliases": [],
+   "usda": "Butter, salted"
+  },
+  {
+   "id": "migdaly",
+   "name": "Migdały",
+   "aliases": [],
+   "usda": "Nuts, almonds"
+  },
+  {
+   "id": "orzechy-wloskie",
+   "name": "Orzechy włoskie",
+   "aliases": [],
+   "usda": "Nuts, walnuts, english"
+  },
+  {
+   "id": "orzechy-laskowe",
+   "name": "Orzechy laskowe",
+   "aliases": [],
+   "usda": "Nuts, hazelnuts or filberts"
+  },
+  {
+   "id": "nerkowce",
+   "name": "Orzechy nerkowca",
+   "aliases": [
+    "nerkowce"
+   ],
+   "usda": "Nuts, cashew nuts, raw"
+  },
+  {
+   "id": "orzeszki-ziemne",
+   "name": "Orzeszki ziemne",
+   "aliases": [
+    "arachidowe"
+   ],
+   "usda": "Peanuts, all types, raw"
+  },
+  {
+   "id": "slonecznik",
+   "name": "Pestki słonecznika",
+   "aliases": [
+    "słonecznik"
+   ],
+   "usda": "Seeds, sunflower seed kernels, dried"
+  },
+  {
+   "id": "pestki-dyni",
+   "name": "Pestki dyni",
+   "aliases": [],
+   "usda": "Seeds, pumpkin and squash seed kernels, dried"
+  },
+  {
+   "id": "siemie-lniane",
+   "name": "Siemię lniane",
+   "aliases": [
+    "len"
+   ],
+   "usda": "Seeds, flaxseed"
+  },
+  {
+   "id": "chia",
+   "name": "Nasiona chia",
+   "aliases": [],
+   "usda": "Seeds, chia seeds, dried"
+  },
+  {
+   "id": "oliwa",
+   "name": "Oliwa z oliwek",
+   "aliases": [],
+   "usda": "Oil, olive, salad or cooking"
+  },
+  {
+   "id": "olej-rzepakowy",
+   "name": "Olej rzepakowy",
+   "aliases": [
+    "olej"
+   ],
+   "usda": "Oil, canola"
+  },
+  {
+   "id": "miod",
+   "name": "Miód",
+   "aliases": [],
+   "usda": "Honey"
+  },
+  {
+   "id": "cukier",
+   "name": "Cukier",
+   "aliases": [
+    "cukier",
+    "biały"
+   ],
+   "usda": "Sugars, granulated"
+  }
+ ]
+}

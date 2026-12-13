@@ -1,0 +1,43 @@
+# Builds data/generic/pl.json (basic foods: vegetables, fruit, grains, …) from
+# USDA FoodData Central SR Legacy (public domain). Runs when the list of foods
+# (data/generic/foods.json) changes, or by hand: Actions → "Generic foods" → Run workflow.
+name: Generic foods (USDA)
+on:
+  push:
+    paths:
+      - data/generic/foods.json
+      - scripts/build-generic.mts
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency:
+  group: generic-foods
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Download USDA SR Legacy (CSV)
+        run: |
+          mkdir -p /tmp/usda
+          for url in \
+            https://fdc.nal.usda.gov/fdc-datasets/FoodData_Central_sr_legacy_food_csv_2018-04.zip \
+            https://fdc.nal.usda.gov/fdc-datasets/FoodData_Central_sr_legacy_food_csv_%202019-04-02.zip; do
+            if curl -fsSL --retry 3 -o /tmp/usda.zip "$url"; then echo "Downloaded $url"; break; fi
+          done
+          unzip -o -j -q /tmp/usda.zip '*.csv' -d /tmp/usda
+          ls -la /tmp/usda | head -30
+      - run: node scripts/build-generic.mts /tmp/usda
+      - name: Commit
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add data/generic/pl.json
+          if git diff --cached --quiet; then echo "No changes"; exit 0; fi
+          git commit -m "Update generic foods from USDA FoodData Central"
+          git pull --rebase origin "${GITHUB_REF_NAME}"
+          git push origin "HEAD:${GITHUB_REF_NAME}"

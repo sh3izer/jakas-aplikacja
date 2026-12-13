@@ -7,6 +7,8 @@
 import { Repo } from '../db/repo';
 import { migrate, type Db, type SqlValue } from '../db/schema';
 import bundledCatalog from '../../data/fastfood/pl.json';
+import bundledGeneric from '../../data/generic/pl.json';
+import { type GenericCatalog, validateGeneric } from '../core/generic';
 import { validateCatalog, type FastFoodCatalog } from '../core/fastfood/validate';
 import { assetUrl } from './webBase';
 // eslint-disable-next-line @typescript-eslint/no-require-imports -- browser build of sql.js has no typed ESM entry
@@ -153,6 +155,11 @@ async function init(): Promise<Repo> {
   const installed = await repo.getSetting<number>('fastfood.version');
   if ((installed == null || installed < catalog.version) && validateCatalog(catalog).length === 0) {
     await repo.syncFastFood(catalog);
+  }
+  const generic = bundledGeneric as GenericCatalog;
+  const genericInstalled = await repo.getSetting<number>('generic.version');
+  if (generic.items.length && (genericInstalled == null || genericInstalled < generic.version) && validateGeneric(generic).length === 0) {
+    await repo.syncGeneric(generic);
   }
   return repo;
 }

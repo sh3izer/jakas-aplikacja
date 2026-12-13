@@ -8,6 +8,7 @@ import type { Entry, Meal, MealItem, Product } from '../core/types';
 import { newId } from '../core/types';
 import type { FastFoodCatalog } from '../core/fastfood/validate';
 import { fastFoodKeywords, fastFoodToProduct } from '../core/fastfood/toProduct';
+import { type GenericCatalog, genericKeywords, genericToProduct } from '../core/generic';
 import type { Db, SqlValue } from './schema';
 
 type Row = Record<string, any>;
@@ -162,7 +163,7 @@ export class Repo {
     const starts = `${tokens[0]}%`;
     const rows = await this.db.getAllAsync<Row>(
       `SELECT * FROM products WHERE hidden = 0 AND ${where}
-       ORDER BY favorite DESC, (search LIKE ?) DESC, COALESCE(last_used_at, 0) DESC,
+       ORDER BY favorite DESC, (search LIKE ?) DESC, (source = 'generic') DESC, COALESCE(last_used_at, 0) DESC,
                 CASE status WHEN 'verified' THEN 0 WHEN 'user' THEN 1 WHEN 'community' THEN 2 ELSE 3 END,
                 length(name)
        LIMIT ?`,
@@ -423,6 +424,29 @@ export class Repo {
    * Imports/updates the fast food catalogue. Products edited by the user are
    * kept unless the new catalogue item is officially verified. Returns counts.
    */
+  /** Basic foods (USDA); entries the user edited are kept. */
+  async syncGeneric(catalog: GenericCatalog): Promise<number> {
+    let n = 0;
+    await this.db.withTransactionAsync(async () => {
+      for (const it of catalog.items) {
+        const id = `gen:${it.id}`;
+        const existing = await this.getProduct(id);
+        if (existing?.userModified) continue;
+        const next = genericToProduct(it, catalog);
+        if (existing) {
+          next.favorite = existing.favorite;
+          next.lastUsedAt = existing.lastUsedAt;
+          next.createdAt = existing.createdAt;
+        }
+        await this.upsertRaw(next, normalizeSearch(genericKeywords(it)));
+        if (existing?.lastUsedAt) await this.db.runAsync('UPDATE products SET last_used_at = ? WHERE id = ?', [existing.lastUsedAt, id]);
+        n++;
+      }
+    });
+    await this.setSetting('generic.version', catalog.version);
+    return n;
+  }
+
   async syncFastFood(catalog: FastFoodCatalog): Promise<{ inserted: number; updated: number; kept: number }> {
     const current = await this.getSetting<number>('fastfood.version');
     let inserted = 0, updated = 0, kept = 0;

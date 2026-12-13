@@ -293,7 +293,7 @@ export default function Portion() {
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space(4), marginTop: space(4), paddingHorizontal: space(1) }}>
           {product.sourceUrl ? (
             <Press onPress={() => Linking.openURL(product.sourceUrl!).catch(() => {})} hitSlop={8} accessibilityLabel="Otwórz źródło danych">
-              <T v="caption" color={t.accent}>Źródło danych ↗</T>
+              <T v="caption" color={t.accent}>{product.source === 'generic' ? 'Średnie wartości: USDA FoodData Central ↗' : 'Źródło danych ↗'}</T>
             </Press>
           ) : null}
           {canEditProduct && hasData ? (

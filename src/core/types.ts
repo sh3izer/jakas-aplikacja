@@ -1,6 +1,6 @@
 import type { BasisUnit, Nutrients, Serving } from './nutrition';
 
-export type ProductSource = 'user' | 'off' | 'fastfood' | 'ocr';
+export type ProductSource = 'user' | 'off' | 'fastfood' | 'ocr' | 'generic';
 
 /**
  * - verified:   official source (manufacturer / restaurant) with date
