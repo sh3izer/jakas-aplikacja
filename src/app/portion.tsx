@@ -14,7 +14,7 @@ import { Button, Chip, Divider, Notice, Press, SheetHeader, StatusBadge, T, tap,
 import { confirm, showError } from '../components/actions';
 import { dayTitle, daySubtitle } from '../core/dates';
 import {
-  NUTRIENT_KEYS, NUTRIENT_LABELS, PACKAGE_LABEL, Serving, formatNumber, formatNutrient, isFiniteNumber, parseDecimal, scaleNutrients,
+  NUTRIENT_KEYS, NUTRIENT_LABELS, PACKAGE_LABEL, isOffServing, Serving, formatNumber, formatNutrient, isFiniteNumber, parseDecimal, scaleNutrients,
 } from '../core/nutrition';
 import type { Entry, Product } from '../core/types';
 import { newId } from '../core/types';
@@ -221,7 +221,7 @@ export default function Portion() {
                   if (unit.kind === 'serving' && valid) setAmount(formatNumber(quantity!, 1));
                   setUnit({ kind: 'base' });
                 }} />
-                {product.servings.map((s) => (
+                {product.servings.filter((s) => !isOffServing(s.label)).map((s) => (
                   <Chip key={s.label} label={s.label.includes('(') ? s.label : `${s.label} (${formatNumber(s.size, 1)} ${product.unit})`} active={unit.kind === 'serving' && unit.serving.label === s.label} onPress={() => {
                     setUnit({ kind: 'serving', serving: s });
                     setAmount('1');

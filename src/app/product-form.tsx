@@ -11,7 +11,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { Button, Chip, Field, Notice, Press, SectionTitle, SheetHeader, T } from '../components/ui';
 import { alert, confirm, showError } from '../components/actions';
 import {
-  BasisUnit, NUTRIENT_KEYS, PACKAGE_LABEL, Serving, NUTRIENT_LABELS, NUTRIENT_UNITS, NutrientKey, Nutrients, defaultReferenceAmount, emptyNutrients,
+  BasisUnit, NUTRIENT_KEYS, PACKAGE_LABEL, Serving, isOffServing, NUTRIENT_LABELS, NUTRIENT_UNITS, NutrientKey, Nutrients, defaultReferenceAmount, emptyNutrients,
   formatNumber, parseDecimal, validateReference,
 } from '../core/nutrition';
 import type { Product } from '../core/types';
@@ -95,8 +95,8 @@ export default function ProductForm() {
           setUnit(p.unit);
           const scale = defaultReferenceAmount(p.unit) / p.refAmount;
           setValues(Object.fromEntries(NUTRIENT_KEYS.map((k) => [k, p.nutrients[k] == null ? '' : formatNumber(p.nutrients[k]! * scale, 3)])) as Record<NutrientKey, string>);
-          const portion = p.servings.find((x) => x.label !== PACKAGE_LABEL);
-          const pkg = p.servings.find((x) => x.label === PACKAGE_LABEL);
+          const portion = p.servings.find((x) => x.label !== PACKAGE_LABEL && !isOffServing(x.label) && !x.label.startsWith('opakowanie ('));
+          const pkg = p.servings.find((x) => x.label === PACKAGE_LABEL || x.label.startsWith('opakowanie ('));
           if (portion) {
             setServingLabel(portion.label);
             setServingSize(formatNumber(portion.size, 1));

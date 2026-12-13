@@ -158,26 +158,29 @@ function assert(cond, msg) {
       assert(await page.getByText('1275').count() > 0, 'totals persisted after reload');
 
       if (fakeCamera) {
-        // Own product with a barcode, then find it by scanning (fake camera stream).
+        // Add screen: only Skan / Własny produkt / Posiłki remain.
         await page.getByTestId('add-button').click();
+        await page.locator('text="Własny produkt" >> visible=true').waitFor();
+        for (const gone of ['Kod kreskowy', 'Tabela (OCR)', 'Wklej tabelę']) assert(await page.locator(`text="${gone}" >> visible=true`).count() === 0, `no "${gone}" button`);
+        assert(await page.locator('text="Skan" >> visible=true').count() === 1, 'one visible Skan button');
+        // Own product: barcode filled by the live scanner (fake camera stream).
         await page.getByText('Własny produkt').click();
         await page.getByTestId('product-name').fill('Test: jogurt');
-        await page.getByTestId('product-barcode').fill('5901234123457');
+        await page.getByTestId('pick-barcode').click();
+        await page.waitForFunction(() => [...document.querySelectorAll('[data-testid="product-barcode"]')].some((el) => el.value === '5901234123457'), null, { timeout: 20000 }).catch(() => {});
+        await page.waitForTimeout(300);
+        assert(await page.getByTestId('product-barcode').inputValue() === '5901234123457', 'barcode scanned into the form');
+        await shot('13-scanned-into-form');
         await page.getByTestId('nutrient-kcal').fill('60');
         await page.getByTestId('nutrient-protein').fill('10');
         await page.getByTestId('nutrient-carbs').fill('4');
         await page.getByTestId('nutrient-fat').fill('0,5');
         await page.getByTestId('product-save').click();
         await page.getByTestId('amount-input').waitFor();
-        await page.goto(base); // back to home without adding
-        await page.getByTestId('add-button').waitFor({ timeout: 20000 });
-        await page.getByLabel('Skanuj kod kreskowy').click();
-        await page.locator('text=Test: jogurt >> visible=true').first().waitFor({ timeout: 20000 });
-        await shot('13-scanned');
         await page.getByTestId('portion-submit').click();
         await page.getByTestId('add-button').waitFor();
         await page.waitForTimeout(800);
-        assert(await page.getByText('1215').count() > 0, 'scanned 100 g x 60 kcal added: 1275 - 60 = 1215');
+        assert(await page.getByText('1215').count() > 0, '100 g x 60 kcal added: 1275 - 60 = 1215');
       }
 
       // Backup: export downloads a JSON file, restore brings the same data back.
@@ -231,8 +234,7 @@ function assert(cond, msg) {
       await page.getByTestId('goal-kcal').waitFor({ timeout: 20000 });
       await page.getByTestId('goal-kcal').fill('2000');
       await page.getByTestId('onboarding-save').click();
-      await page.getByTestId('add-button').click();
-      await page.getByText('Tabela (OCR)').click();
+      await page.getByTestId('scan-button').click();
       await page.getByTestId('shutter').click();
       await page.getByTestId('nutrient-kcal').waitFor({ timeout: 90000 });
       await page.waitForTimeout(500);
@@ -278,7 +280,7 @@ function assert(cond, msg) {
       await p2.getByText(/^Włączony/).waitFor();
       await p2.getByLabel('Zamknij').first().click();
       await p2.getByTestId('add-button').click();
-      await p2.getByText('Tabela (OCR)').click();
+      await p2.getByText('Skan', { exact: true }).click();
       await p2.getByText('Odczyt AI').waitFor({ timeout: 10000 });
       await p2.getByTestId('shutter').click();
       await p2.getByTestId('frozen-shot').waitFor({ timeout: 5000 });
@@ -301,6 +303,13 @@ function assert(cond, msg) {
       const kc = await p2.getByTestId('computed-kcal').innerText();
       assert(kc.startsWith('1840'), `whole package 500 g × 3,68 = 1840 kcal, got ${kc}`);
       await p2.screenshot({ path: `${outDir}/ai-portion-package.png` });
+      // Scanning the same product again: its barcode is known → straight to the portion screen.
+      await p2.goto(base);
+      await p2.getByTestId('scan-button').click();
+      await p2.getByText('Odczyt AI').waitFor({ timeout: 10000 });
+      await p2.getByTestId('shutter').click();
+      await p2.getByTestId('amount-input').waitFor({ timeout: 30000 });
+      assert(await p2.getByText('Granola testowa').count() > 0, 'known barcode opens the saved product');
       console.log('✓ ai-scan-in-pwa (mock serwera)');
     } catch (e) {
       failures++;
@@ -308,35 +317,6 @@ function assert(cond, msg) {
       console.error(`✗ ai-scan-in-pwa: ${e.message}`);
     }
 
-    // Live Text path: text pasted into the app (here: typed by the test).
-    const ctx3 = await b.newContext({ viewport: { width: 393, height: 852 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true, permissions: ['camera'] });
-    const p3 = await ctx3.newPage();
-    try {
-      await p3.goto(base);
-      await p3.getByTestId('goal-kcal').waitFor({ timeout: 20000 });
-      await p3.getByTestId('onboarding-save').click();
-      await p3.getByTestId('add-button').click();
-      await p3.getByText('Tabela (OCR)').click();
-      await p3.getByText('Dokładniej i za darmo: wklej tekst (Live Text)').click();
-      await p3.getByTestId('paste-input').fill(['Wartość odżywcza', 'w 100 g', 'porcja 30 g', 'Wartość energetyczna', '1554 kJ', '368 kcal', '466 kJ', '110 kcal',
-        'Tłuszcz', '6,5 g', '2,0 g', 'Węglowodany', '60 g', '18 g', 'w tym cukry', '1,2 g', '0,4 g', 'Białko', '13 g', '3,9 g', 'Sól', '0,02 g', '0,01 g'].join('\n'));
-      await p3.screenshot({ path: `${outDir}/paste-table.png` });
-      await p3.getByTestId('paste-submit').click();
-      await p3.getByTestId('nutrient-kcal').waitFor({ timeout: 10000 });
-      assert(await p3.getByTestId('nutrient-kcal').inputValue() === '368', 'pasted kcal 368');
-      assert(await p3.getByTestId('nutrient-protein').inputValue() === '13', 'pasted protein 13');
-      await p3.getByTestId('product-name').fill('Z Live Text');
-      await p3.getByTestId('package-size').fill('250');
-      await p3.getByTestId('product-save').click();
-      await p3.getByText('całe opakowanie (250 g)').click();
-      const kc = await p3.getByTestId('computed-kcal').innerText();
-      assert(kc.startsWith('920'), `250 g × 3,68 = 920 kcal, got ${kc}`);
-      console.log('✓ paste-live-text');
-    } catch (e) {
-      failures++;
-      await p3.screenshot({ path: `${outDir}/paste-failure.png` }).catch(() => {});
-      console.error(`✗ paste-live-text: ${e.message}`);
-    }
 
     // Barcode from a still photo (live camera here shows a table, not a code),
     // picked into the product form; then glycemic load with the option on.

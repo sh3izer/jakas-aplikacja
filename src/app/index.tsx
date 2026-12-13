@@ -166,8 +166,8 @@ export default function Home() {
           <Ionicons name="add" size={24} color={t.bg} />
           <T v="heading" color={t.bg} style={{ marginLeft: 6 }}>Dodaj</T>
         </Press>
-        <Press onPress={() => router.push('/scan')} style={[styles.fabSmall, { backgroundColor: t.accent }]} accessibilityLabel="Skanuj kod kreskowy">
-          <Ionicons name="barcode-outline" size={24} color={t.accentText} />
+        <Press testID="scan-button" onPress={() => router.push('/ocr')} style={[styles.fabSmall, { backgroundColor: t.accent }]} accessibilityLabel="Skan — zdjęcie tabeli i dodanie produktu">
+          <Ionicons name="scan-outline" size={24} color={t.accentText} />
         </Press>
       </View>
     </View>

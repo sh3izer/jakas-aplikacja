@@ -74,8 +74,8 @@ export function mapOffProduct(p: OffProduct, now = Date.now()): Product | null {
   }
   const unit: BasisUnit = detectLiquid(p) ? 'ml' : 'g';
   const servings: Serving[] = [];
-  const sq = num(p.serving_quantity);
-  if (sq && sq > 0) servings.push({ label: p.serving_size?.trim() ? `porcja (${p.serving_size.trim()})` : 'porcja', size: sq });
+  // OFF "serving" suggestions (e.g. „2 kromki”, often in g for a ml product) are
+  // not offered — only the whole package and the user's own portions.
   const pkg = p.quantity ? /(\d+(?:[.,]\d+)?)\s*(g|ml)\b/i.exec(p.quantity) : null;
   if (pkg) {
     const size = Number(pkg[1].replace(',', '.'));

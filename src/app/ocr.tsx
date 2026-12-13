@@ -17,6 +17,7 @@ import { type ParsedTable, parseNutritionTable } from '../core/ocr/parseNutritio
 import { tableFromAi } from '../core/ocr/labelAi';
 import { isOcrAvailable, ocrConfidenceThreshold, recognizeText } from '../../modules/nutrition-ocr';
 import { aiScanEnabledOnServer, aiScanSupported, scanLabelWithAi } from '../services/labelScan';
+import { getRepo } from '../services/database';
 import { setPendingOcr } from '../state/handoff';
 import { useSettings } from '../state/settings';
 import { radius, space, useTheme } from '../theme';
@@ -34,7 +35,6 @@ export default function Ocr() {
   const [shot, setShot] = useState<string | null>(null);
   const camera = useRef<CameraView>(null);
 
-  const pasteText = () => router.replace({ pathname: '/paste-table', params: { barcode: params.barcode ?? '', mode: params.mode ?? 'day', name: params.name ?? '' } });
   const manual = () => router.replace({ pathname: '/product-form', params: { barcode: params.barcode ?? '', mode: params.mode ?? 'day', name: params.name ?? '' } });
 
   const { settings } = useSettings();
@@ -49,7 +49,16 @@ export default function Ocr() {
   }, [settings.aiScanCode]);
   const useAi = aiScanSupported && !!settings.aiScanCode && aiReady;
 
-  const finish = (table: ParsedTable) => {
+  const finish = async (table: ParsedTable) => {
+    // Code on the photo of a product already saved on this phone → open it directly.
+    if (!params.barcode && table.barcode) {
+      const known = await (await getRepo()).getProductByBarcode(table.barcode);
+      if (known && known.nutrients.kcal != null) {
+        tap('success');
+        router.replace({ pathname: '/portion', params: { productId: known.id, mode: params.mode ?? 'day' } });
+        return;
+      }
+    }
     const found = NUTRIENT_KEYS.filter((k) => table.fields[k].value != null || table.fields[k].status === 'review').length;
     if (found < 2) throw new Error('Nie rozpoznano tabeli wartości odżywczych. Spróbuj ponownie — tabela powinna wypełniać większość kadru.');
     tap('success');
@@ -63,7 +72,7 @@ export default function Ocr() {
     try {
       const lines = await recognizeText(uri);
       if (lines.length === 0) throw new Error('Na zdjęciu nie znaleziono tekstu. Zrób zdjęcie z bliska, prosto i przy dobrym świetle.');
-      finish(parseNutritionTable(lines, { lowConfidence: ocrConfidenceThreshold }));
+      await finish(parseNutritionTable(lines, { lowConfidence: ocrConfidenceThreshold }));
     } catch (e) {
       tap('warning');
       setPhase({ kind: 'failed', message: e instanceof Error ? e.message : 'Błąd rozpoznawania tekstu' });
@@ -75,8 +84,16 @@ export default function Ocr() {
     setPhase({ kind: 'working', ai: true });
     try {
       const label = await scanLabelWithAi(uri, settings.aiScanCode);
-      if (!label.is_nutrition_label) throw new Error('Na zdjęciu nie widać tabeli wartości odżywczych. Spróbuj ponownie — z bliska i bez odblasków.');
-      finish(tableFromAi(label));
+      if (!label.is_nutrition_label && !label.barcode) throw new Error('Na zdjęciu nie widać tabeli wartości odżywczych. Spróbuj ponownie — z bliska i bez odblasków.');
+      const table = tableFromAi(label);
+      if (!label.is_nutrition_label) {
+        // Only a barcode: fine if the product is already saved, otherwise the table is needed.
+        await finish(table).catch(() => {
+          throw new Error(`Kodu ${label.barcode} nie ma jeszcze w Twojej bazie. Zrób zdjęcie tabeli wartości odżywczych (najlepiej razem z kodem) — zapamiętam produkt.`);
+        });
+        return;
+      }
+      await finish(table);
     } catch (e) {
       tap('warning');
       setPhase({ kind: 'failed', message: e instanceof Error ? e.message : 'Błąd odczytu', uri, canLocal: isOcrAvailable });
@@ -153,7 +170,7 @@ export default function Ocr() {
       {shot ? null : <View style={styles.guideWrap} pointerEvents="box-none">
         <View style={styles.guide} />
         <T v="label" color="#fff" style={{ marginTop: space(4), textAlign: 'center', paddingHorizontal: space(8) }}>
-          Zrób zdjęcie tabeli — prosto, z bliska, bez odblasków. Potem możesz już opuścić telefon.
+          Zrób zdjęcie tabeli wartości (jeśli się zmieści, razem z kodem kreskowym). Potem możesz już opuścić telefon.
         </T>
         {Platform.OS === 'web' ? (
           <View style={styles.mode}>
@@ -162,12 +179,6 @@ export default function Ocr() {
               {useAi ? 'Odczyt AI' : 'Tryb podstawowy — niska dokładność.'}
             </T>
           </View>
-        ) : null}
-        {Platform.OS === 'web' && !useAi ? (
-          <Press onPress={pasteText} style={[styles.mode, { backgroundColor: 'rgba(255,255,255,0.92)' }]} accessibilityLabel="Dokładniej: wklej tekst z Live Text">
-            <Ionicons name="clipboard-outline" size={14} color="#111" />
-            <T v="caption" color="#111" style={{ marginLeft: 6 }}>Dokładniej i za darmo: wklej tekst (Live Text)</T>
-          </Press>
         ) : null}
       </View>}
 
@@ -202,7 +213,6 @@ export default function Ocr() {
                 {phase.uri && phase.canLocal ? (
                   <Button title="Odczytaj na telefonie (mniej dokładnie)" kind="secondary" onPress={() => processLocal(phase.uri!)} />
                 ) : null}
-                {Platform.OS === 'web' ? <Button title="Wklej tekst tabeli (Live Text)" kind="secondary" onPress={pasteText} /> : null}
                 <Button title="Wpisz ręcznie" kind="secondary" onPress={manual} />
               </View>
             </>

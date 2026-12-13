@@ -15,7 +15,8 @@ Jeden kod źródłowy (React Native + TypeScript) działa w dwóch formach:
 
 - **Ekran główny**: pasek dnia rozwijany w kalendarz (poprzednie/przyszłe dni, „Dziś”), pierścień kalorii (spożyto / cel / pozostało), animowane paski białka, węglowodanów, tłuszczów i błonnika (ilość, cel, pozostało, %), cukry i sól, lista zjedzonych produktów.
 - **Dodawanie**: wyszukiwarka (lokalna baza + Open Food Facts online), ulubione, ostatnio używane, gramatura/ml/porcje z przeliczaniem na żywo.
-- **Skaner kodów kreskowych** EAN-13, EAN-8, UPC-A/E (z walidacją sumy kontrolnej) → lokalna baza → Open Food Facts → gdy brak: dodanie ręczne lub skan tabeli. Przy słabym świetle: **„Zdjęcie kodu”** — kod odczytywany ze zwykłego zdjęcia (a gdy włączony jest odczyt AI, model odczytuje też cyfry pod kodem). Przycisk ze skanerem przy polu „Kod kreskowy” w formularzu produktu.
+- **Skaner kodów kreskowych** EAN-13, EAN-8, UPC-A/E (z walidacją sumy kontrolnej) → lokalna baza → Open Food Facts → gdy brak: dodanie ręczne lub skan tabeli. Przy słabym świetle: **„Zdjęcie kodu”** — kod odczytywany ze zwykłego zdjęcia (a gdy włączony jest odczyt AI, model odczytuje też cyfry pod kodem). Skaner kodów otwiera się przyciskiem przy polu „Kod kreskowy” w formularzu produktu.
+- **Skan** (pierwszy przycisk w „Dodaj” i okrągły przycisk obok „Dodaj” na ekranie głównym): zdjęcie tabeli, a jeśli na zdjęciu jest kod kreskowy produktu zapisanego już w telefonie — od razu ten produkt.
 - **Odczyt tabeli wartości odżywczych**: zdjęcie lub plik z galerii → **odczyt przez AI** (zalecany, wymaga konfiguracji — patrz niżej) albo rozpoznanie na urządzeniu (tryb podstawowy, mało dokładny na zdjęciach z telefonu) → kcal, białko, tłuszcz, węglowodany, cukry, błonnik, sól; wykrywanie 100 g / 100 ml / porcji; polskie przecinki, „< 0,5 g”, mg, kJ→kcal, sód→sól. **Niepewne pola są oznaczone i nie da się zapisać produktu, dopóki ich nie potwierdzisz.** Wartości fizycznie niemożliwe (np. 9900 kcal albo 3000 g soli na 100 g) są odrzucane — pole zostaje puste do wpisania. Pole **masa netto opakowania** pozwala potem dodać „całe opakowanie” jednym dotknięciem. Po zrobieniu zdjęcia kadr zostaje zamrożony — nie trzeba dalej celować w tabelę. Odczyt AI przepisuje też **kod kreskowy** widoczny na zdjęciu (tylko z poprawną cyfrą kontrolną); zapisany produkt jest potem od razu znajdowany po zeskanowaniu kodu (lokalna baza w telefonie).
 - **Baza fast food (Polska)** z mechanizmem weryfikacji źródeł i aktualizacji (szczegóły niżej).
 - **Historia**: edycja ilości, usuwanie, „dodaj ponownie”, kopiowanie produktu / posiłku / całego dnia na inny dzień.
@@ -50,13 +51,6 @@ Alternatywy: **Cloudflare Pages** (build command `npm run build:pwa`, output `di
 
 Aktualizacje: każdy push do repozytorium = nowa wersja na Netlify; aplikacja pobierze ją przy następnym uruchomieniu z internetem.
 
-### Darmowa opcja: „Wklej tabelę” (Live Text w iPhonie)
-
-*Dodaj → Wklej tabelę* (albo link „Dokładniej i za darmo” na ekranie aparatu). Tekst tabeli rozpoznaje sam iPhone (Live Text), na telefonie i bez wysyłania zdjęcia:
-- w polu tekstowym stuknij jeszcze raz / przytrzymaj → **Skanuj tekst** → wyceluj w tabelę → *Wstaw*, albo
-- w aplikacji Zdjęcia przytrzymaj tekst na zdjęciu tabeli → *Zaznacz wszystko* → *Kopiuj* → w Kęs *Wklej*.
-
-Aplikacja rozpoznaje trzy układy wklejonego tekstu: wierszami („Tłuszcz 6,5 g 2,0 g”), komórka po komórce oraz kolumnami (najpierw nazwy, potem liczby). W układzie kolumnowym dopasowanie jest zgadywane po kolejności, więc wszystkie wartości trzeba potwierdzić. Jak przy każdym odczycie obowiązują te same zabezpieczenia: niemożliwe wartości są odrzucane, a niepewne trzeba potwierdzić.
 
 ### Krok 3 (zalecany) — odczyt tabel ze zdjęcia przez AI
 
@@ -226,14 +220,13 @@ node scripts/fastfood.mjs set kfc-zinger-max patch.json
 | Baza i historia | `repo.test.ts` | dodawanie/edycja/usuwanie, sumy dnia, kopiowanie dni i posiłków, ulubione, wyszukiwanie bez polskich znaków, synchronizacja fast food |
 | Parser OCR | `ocr.test.ts` | układy tabel, kJ/kcal, mg, sód, „<”, ramki, kolumna porcji, typowe pomyłki OCR |
 | OCR end-to-end | `ocr.e2e.test.ts` | prawdziwy silnik Tesseract + modele z PWA na obrazach tabel |
-| Wklejony tekst (Live Text) | `pastedText.test.ts` | układ wierszami / komórkami / kolumnami, nagłówki kolumn, 100 ml |
 | Odczyt AI | `labelAi.test.ts` | mapowanie odpowiedzi modelu, kJ↔kcal, sód→sól, niepewne pola, odrzucanie niemożliwych wartości, zgodność schematu |
 | Open Food Facts, kody | `off.test.ts` | mapowanie, EAN-13/EAN-8/UPC |
 | Ładunek glikemiczny | `glycemic.test.ts`, `repo.test.ts` | wzór, progi porcji i dnia, brak zgadywania IG, migracja bazy, zachowanie IG przy aktualizacjach |
 | Fast food | `fastfood.test.ts` | walidacja, brak zmyślonych wartości, sezonowość |
-| UI (PWA) | `scripts/ui-smoke.cjs` | iPhone SE / 15 / 15 Pro Max (jako aplikacja z ekranu początkowego), iPhone SE 1. gen. i iPhone 15 w Safari, Android Pixel 7 i Galaxy S24 w Chrome; jasny/ciemny, pola bez obwódki wystającej poza ekran po kliknięciu, zamrożone zdjęcie przy odczycie AI, kod kreskowy z odczytu AI, kod ze zdjęcia → formularz, ładunek glikemiczny (porcja i dzień), onboarding → wyszukiwanie → produkt → porcja → bilans, kalendarz, kopiowanie dnia, posiłki, trwałość danych, eksport/przywracanie kopii, skan EAN-13 z kamery, OCR w PWA, odczyt AI (z symulowanym serwerem) → całe opakowanie, wklejanie tabeli, offline |
+| UI (PWA) | `scripts/ui-smoke.cjs` | iPhone SE / 15 / 15 Pro Max (jako aplikacja z ekranu początkowego), iPhone SE 1. gen. i iPhone 15 w Safari, Android Pixel 7 i Galaxy S24 w Chrome; jasny/ciemny, pola bez obwódki wystającej poza ekran po kliknięciu, zamrożone zdjęcie przy odczycie AI, kod kreskowy z odczytu AI, kod ze zdjęcia → formularz, ładunek glikemiczny (porcja i dzień), onboarding → wyszukiwanie → produkt → porcja → bilans, kalendarz, kopiowanie dnia, posiłki, trwałość danych, eksport/przywracanie kopii, skan EAN-13 z kamery, OCR w PWA, odczyt AI (z symulowanym serwerem) → całe opakowanie, offline |
 
-**Czego nie dało się przetestować w środowisku budowy (zrób to na telefonie):** zapytania do Open Food Facts na żywo (sieć zablokowana; mapowanie odpowiedzi jest przetestowane jednostkowo), zachowanie w prawdziwym Safari na iOS i w Chrome na Androidzie (testy UI działały w Chromium z rozmiarami, user-agentem i dotykiem tych telefonów, ale nie na silniku WebKit), aparat iPhone'a przy „Zdjęcie kodu” (test używał pliku), kompilacja natywnego modułu Swift, **Live Text na iPhonie** (kolejność, w jakiej iOS wkleja tekst tabeli — parser obsługuje trzy warianty, ale prawdziwy tekst z iPhone'a nie był testowany), **funkcja odczytu AI z prawdziwym kluczem** (Gemini i Claude sprawdzone na symulowanych API — format zapytania i odpowiedzi; prawdziwy odczyt i czas odpowiedzi na Netlify wymagają Twojego klucza).
+**Czego nie dało się przetestować w środowisku budowy (zrób to na telefonie):** zapytania do Open Food Facts na żywo (sieć zablokowana; mapowanie odpowiedzi jest przetestowane jednostkowo), zachowanie w prawdziwym Safari na iOS i w Chrome na Androidzie (testy UI działały w Chromium z rozmiarami, user-agentem i dotykiem tych telefonów, ale nie na silniku WebKit), aparat iPhone'a przy „Zdjęcie kodu” (test używał pliku), kompilacja natywnego modułu Swift, **funkcja odczytu AI z prawdziwym kluczem** (Gemini i Claude sprawdzone na symulowanych API — format zapytania i odpowiedzi; prawdziwy odczyt i czas odpowiedzi na Netlify wymagają Twojego klucza).
 
 ---
 

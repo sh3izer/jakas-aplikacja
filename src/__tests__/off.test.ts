@@ -29,7 +29,8 @@ describe('mapOffProduct', () => {
     expect(p.nutrients.kcal).toBe(0.2);
     expect(p.nutrients.fiber).toBeNull();
     expect(p.status).toBe('community');
-    expect(p.servings[0]).toEqual({ label: 'porcja (330 ml)', size: 330 });
+    expect(p.servings.some((x) => x.label.startsWith('porcja'))).toBe(false); // OFF serving suggestions are not offered
+    expect(p.servings[0]).toEqual({ label: 'opakowanie (330 ml)', size: 330 });
   });
   it('falls back to kJ and sodium, marks incomplete products unverified', () => {
     const p = mapOffProduct({ code: '96385074', product_name: 'X', nutriments: { 'energy-kj_100g': 418.4, sodium_100g: 0.4 } })!;
