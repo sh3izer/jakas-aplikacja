@@ -56,6 +56,7 @@ export function rowToProduct(r: Row): Product {
     lastUsedAt: r.last_used_at ?? null,
     createdAt: r.created_at,
     updatedAt: r.updated_at,
+    gi: r.gi ?? null,
   };
 }
 
@@ -75,6 +76,7 @@ export function rowToEntry(r: Row): Entry {
     groupId: r.group_id ?? null,
     groupName: r.group_name ?? null,
     createdAt: r.created_at,
+    gi: r.gi ?? null,
   };
 }
 
@@ -119,18 +121,20 @@ export class Repo {
       n.kcal, n.protein, n.carbs, n.sugars, n.fat, n.fiber, n.salt,
       JSON.stringify(p.servings ?? []), p.sourceUrl, p.verifiedAt,
       p.favorite ? 1 : 0, p.userModified ? 1 : 0, p.lastUsedAt, p.createdAt, p.updatedAt,
+      p.gi ?? null, p.gi === undefined ? 0 : 1,
     ];
     await this.db.runAsync(
       `INSERT INTO products (id, name, brand, barcode, search, source, status, unit, ref_amount,
-         ${nutrientCols}, servings, source_url, verified_at, favorite, user_modified, last_used_at, created_at, updated_at, hidden)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0)
+         ${nutrientCols}, servings, source_url, verified_at, favorite, user_modified, last_used_at, created_at, updated_at, gi, hidden)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0)
        ON CONFLICT(id) DO UPDATE SET
          name=excluded.name, brand=excluded.brand, barcode=excluded.barcode, search=excluded.search,
          source=excluded.source, status=excluded.status, unit=excluded.unit, ref_amount=excluded.ref_amount,
          kcal=excluded.kcal, protein=excluded.protein, carbs=excluded.carbs, sugars=excluded.sugars,
          fat=excluded.fat, fiber=excluded.fiber, salt=excluded.salt, servings=excluded.servings,
          source_url=excluded.source_url, verified_at=excluded.verified_at,
-         favorite=excluded.favorite, user_modified=excluded.user_modified, updated_at=excluded.updated_at, hidden=0`,
+         favorite=excluded.favorite, user_modified=excluded.user_modified, updated_at=excluded.updated_at, hidden=0,
+         gi=CASE WHEN ? = 1 THEN excluded.gi ELSE products.gi END`,
       params,
     );
   }
@@ -218,6 +222,7 @@ export class Repo {
       groupId: input.groupId ?? null,
       groupName: input.groupName ?? null,
       createdAt: now,
+      gi: p.gi ?? null,
     };
     await this.insertEntry(e);
     await this.db.runAsync('UPDATE products SET last_used_at = ? WHERE id = ?', [now, p.id]);
@@ -228,10 +233,10 @@ export class Repo {
     const n = e.ref;
     await this.db.runAsync(
       `INSERT INTO entries (id, day, product_id, name, brand, unit, ref_amount, ${nutrientCols},
-         quantity, serving_label, serving_count, group_id, group_name, created_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+         quantity, serving_label, serving_count, group_id, group_name, created_at, gi)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       [e.id, e.day, e.productId, e.name, e.brand, e.unit, e.refAmount, n.kcal, n.protein, n.carbs, n.sugars, n.fat, n.fiber, n.salt,
-        e.quantity, e.servingLabel, e.servingCount, e.groupId, e.groupName, e.createdAt],
+        e.quantity, e.servingLabel, e.servingCount, e.groupId, e.groupName, e.createdAt, e.gi ?? null],
     );
   }
 

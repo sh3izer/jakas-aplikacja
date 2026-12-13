@@ -5,7 +5,7 @@
  *  - otherwise on-device OCR (Apple Vision natively, Tesseract in the PWA).
  */
 import React, { useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, Linking, Platform, StyleSheet, View } from 'react-native';
+import { ActivityIndicator, Image, Linking, Platform, StyleSheet, View } from 'react-native';
 import { CameraView, useCameraPermissions } from 'expo-camera';
 import * as ImagePicker from 'expo-image-picker';
 import { router, useLocalSearchParams } from 'expo-router';
@@ -30,6 +30,8 @@ export default function Ocr() {
   const [permission, requestPermission] = useCameraPermissions();
   const [phase, setPhase] = useState<Phase>({ kind: 'camera' });
   const [torch, setTorch] = useState(false);
+  // Zrobione zdjęcie zostaje na ekranie (zamrożony kadr) — nie trzeba dalej celować w tabelę.
+  const [shot, setShot] = useState<string | null>(null);
   const camera = useRef<CameraView>(null);
 
   const pasteText = () => router.replace({ pathname: '/paste-table', params: { barcode: params.barcode ?? '', mode: params.mode ?? 'day', name: params.name ?? '' } });
@@ -51,8 +53,9 @@ export default function Ocr() {
     const found = NUTRIENT_KEYS.filter((k) => table.fields[k].value != null || table.fields[k].status === 'review').length;
     if (found < 2) throw new Error('Nie rozpoznano tabeli wartości odżywczych. Spróbuj ponownie — tabela powinna wypełniać większość kadru.');
     tap('success');
-    setPendingOcr({ table, barcode: params.barcode || undefined });
-    router.replace({ pathname: '/product-form', params: { ocr: '1', mode: params.mode ?? 'day', barcode: params.barcode ?? '', name: params.name ?? table.productName ?? '' } });
+    const barcode = params.barcode || table.barcode || '';
+    setPendingOcr({ table, barcode: barcode || undefined, barcodeFromPhoto: !params.barcode && !!table.barcode });
+    router.replace({ pathname: '/product-form', params: { ocr: '1', mode: params.mode ?? 'day', barcode, name: params.name ?? table.productName ?? '' } });
   };
 
   const processLocal = async (uri: string) => {
@@ -83,7 +86,11 @@ export default function Ocr() {
   const shoot = async () => {
     try {
       const pic = await camera.current?.takePictureAsync({ quality: 1 });
-      if (pic?.uri) await process(pic.uri);
+      if (pic?.uri) {
+        tap('light');
+        setShot(pic.uri);
+        await process(pic.uri);
+      }
     } catch {
       setPhase({ kind: 'failed', message: 'Nie udało się zrobić zdjęcia.' });
     }
@@ -91,7 +98,10 @@ export default function Ocr() {
 
   const pick = async () => {
     const res = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ['images'], quality: 1 });
-    if (!res.canceled && res.assets[0]) await process(res.assets[0].uri);
+    if (!res.canceled && res.assets[0]) {
+      setShot(res.assets[0].uri);
+      await process(res.assets[0].uri);
+    }
   };
 
   if (!isOcrAvailable) {
@@ -134,15 +144,16 @@ export default function Ocr() {
 
   return (
     <View style={{ flex: 1, backgroundColor: '#000' }}>
-      <CameraView ref={camera} style={StyleSheet.absoluteFill} facing="back" enableTorch={torch} />
+      <CameraView ref={camera} style={StyleSheet.absoluteFill} facing="back" enableTorch={torch && !shot} />
+      {shot ? <Image testID="frozen-shot" source={{ uri: shot }} style={[StyleSheet.absoluteFill, { backgroundColor: '#000' }]} resizeMode="contain" accessibilityLabel="Zrobione zdjęcie" /> : null}
       <View style={[styles.top, { paddingTop: insets.top + space(2) }]}>
         <IconButton icon="close" label="Zamknij" onPress={() => router.back()} bg="rgba(0,0,0,0.45)" color="#fff" />
-        <IconButton icon={torch ? 'flash' : 'flash-outline'} label="Latarka" onPress={() => setTorch((x) => !x)} bg="rgba(0,0,0,0.45)" color="#fff" />
+        {shot ? null : <IconButton icon={torch ? 'flash' : 'flash-outline'} label="Latarka" onPress={() => setTorch((x) => !x)} bg="rgba(0,0,0,0.45)" color="#fff" />}
       </View>
-      <View style={styles.guideWrap} pointerEvents="box-none">
+      {shot ? null : <View style={styles.guideWrap} pointerEvents="box-none">
         <View style={styles.guide} />
         <T v="label" color="#fff" style={{ marginTop: space(4), textAlign: 'center', paddingHorizontal: space(8) }}>
-          Sfotografuj tabelę wartości odżywczych — prosto, z bliska, bez odblasków
+          Zrób zdjęcie tabeli — prosto, z bliska, bez odblasków. Potem możesz już opuścić telefon.
         </T>
         {Platform.OS === 'web' ? (
           <View style={styles.mode}>
@@ -158,7 +169,7 @@ export default function Ocr() {
             <T v="caption" color="#111" style={{ marginLeft: 6 }}>Dokładniej i za darmo: wklej tekst (Live Text)</T>
           </Press>
         ) : null}
-      </View>
+      </View>}
 
       {phase.kind === 'camera' ? (
         <View style={[styles.controls, { paddingBottom: insets.bottom + space(6) }]}>
@@ -177,14 +188,17 @@ export default function Ocr() {
           {phase.kind === 'working' ? (
             <View style={{ flexDirection: 'row', alignItems: 'center', paddingVertical: space(4) }}>
               <ActivityIndicator />
-              <T v="label" style={{ marginLeft: space(3) }}>{phase.ai ? 'Odczytuję tabelę (AI)…' : 'Rozpoznaję wartości…'}</T>
+              <T v="label" style={{ marginLeft: space(3), flexShrink: 1 }}>{phase.ai ? 'Odczytuję tabelę ze zdjęcia (AI)…' : 'Rozpoznaję wartości ze zdjęcia…'}</T>
             </View>
           ) : (
             <>
               <T v="heading">Nie udało się odczytać</T>
               <T v="label" color={t.textMuted} style={{ marginTop: 6, lineHeight: 20 }}>{phase.message}</T>
               <View style={{ gap: space(2), marginTop: space(4) }}>
-                <Button title="Zrób zdjęcie ponownie" onPress={() => setPhase({ kind: 'camera' })} />
+                <Button title="Zrób zdjęcie ponownie" onPress={() => {
+                  setShot(null);
+                  setPhase({ kind: 'camera' });
+                }} />
                 {phase.uri && phase.canLocal ? (
                   <Button title="Odczytaj na telefonie (mniej dokładnie)" kind="secondary" onPress={() => processLocal(phase.uri!)} />
                 ) : null}

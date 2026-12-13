@@ -19,11 +19,20 @@ export interface MealDraft {
   items: MealDraftItem[];
 }
 
-let pendingOcr: { table: ParsedTable; barcode?: string } | null = null;
+let pendingOcr: { table: ParsedTable; barcode?: string; barcodeFromPhoto?: boolean } | null = null;
 export const setPendingOcr = (v: typeof pendingOcr) => (pendingOcr = v);
 export const takePendingOcr = () => {
   const v = pendingOcr;
   pendingOcr = null;
+  return v;
+};
+
+/** Barcode chosen on the scanner in "pick" mode, read back by the product form. */
+let pickedBarcode: string | null = null;
+export const setPickedBarcode = (code: string | null) => (pickedBarcode = code);
+export const takePickedBarcode = () => {
+  const v = pickedBarcode;
+  pickedBarcode = null;
   return v;
 };
 

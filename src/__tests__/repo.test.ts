@@ -2,7 +2,7 @@
  * @jest-environment node
  */
 import { createTestDb } from './helpers/nodeDb';
-import { migrate } from '../db/schema';
+import { MIGRATIONS, migrate } from '../db/schema';
 import { Repo, entryNutrients } from '../db/repo';
 import { emptyNutrients, sumNutrients } from '../core/nutrition';
 import type { Product } from '../core/types';
@@ -24,8 +24,39 @@ async function setup() {
 describe('migrations', () => {
   it('are idempotent', async () => {
     const db = createTestDb();
-    expect(await migrate(db)).toBe(1);
-    expect(await migrate(db)).toBe(1);
+    expect(await migrate(db)).toBe(MIGRATIONS.length);
+    expect(await migrate(db)).toBe(MIGRATIONS.length);
+  });
+
+  it('upgrade from version 1 keeps data and adds the GI columns', async () => {
+    const db = createTestDb();
+    await db.execAsync(MIGRATIONS[0]);
+    await db.execAsync('PRAGMA user_version = 1');
+    await db.runAsync(
+      `INSERT INTO products (id, name, search, source, status, unit, ref_amount, kcal, servings, created_at, updated_at) VALUES ('old', 'Stary', 'stary', 'user', 'user', 'g', 100, 100, '[]', 1, 1)`,
+    );
+    expect(await migrate(db)).toBe(2);
+    const p = await new Repo(db).getProduct('old');
+    expect(p).toMatchObject({ name: 'Stary', gi: null });
+  });
+});
+
+describe('glycemic index', () => {
+  it('is stored, snapshotted on entries and kept when an update does not touch it', async () => {
+    const repo = await setup();
+    await repo.upsertProduct(product({ gi: 58 }));
+    // e.g. a catalogue/OFF refresh without the field must not wipe the user's GI
+    await repo.upsertProduct(product({ name: 'Ryż basmati (OFF)' }));
+    const p = (await repo.getProduct('p1'))!;
+    expect(p.gi).toBe(58);
+    const e = await repo.addEntry({ day: '2026-12-11', product: p, quantity: 150 });
+    expect((await repo.getEntry(e.id))!.gi).toBe(58);
+    const copied = await repo.copyEntries([e.id], '2026-12-12');
+    expect(copied).toBe(1);
+    expect((await repo.entriesForDay('2026-12-12'))[0].gi).toBe(58);
+    // explicit null clears it
+    await repo.upsertProduct(product({ gi: null }));
+    expect((await repo.getProduct('p1'))!.gi).toBeNull();
   });
 });
 

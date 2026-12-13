@@ -81,6 +81,11 @@ export const MIGRATIONS: string[] = [
     value TEXT NOT NULL
   );
   `,
+  // 2: glycemic index (optional, entered by the user; snapshotted on entries).
+  `
+  ALTER TABLE products ADD COLUMN gi REAL;
+  ALTER TABLE entries ADD COLUMN gi REAL;
+  `,
 ];
 
 export async function migrate(db: Db): Promise<number> {

@@ -8,6 +8,7 @@
  * No imports with side effects: the server function bundles this file too.
  */
 import { KJ_PER_KCAL, NUTRIENT_KEYS, NutrientKey } from '../nutrition';
+import { isValidBarcode, normalizeBarcode } from '../off';
 import { ParsedField, ParsedTable, finalizeTable } from './parseNutritionTable';
 
 export const AI_VALUE_KEYS = ['kcal', 'kj', 'fat', 'carbs', 'sugars', 'fiber', 'protein', 'salt', 'sodium_mg'] as const;
@@ -19,6 +20,7 @@ export interface AiLabel {
   portion_size: number | null;
   package_size: number | null;
   product_name: string | null;
+  barcode: string | null;
   values: Record<AiValueKey, number | null>;
   uncertain: AiValueKey[];
   note: string;
@@ -30,13 +32,14 @@ const nullableNumber = { anyOf: [{ type: 'number' }, { type: 'null' }] };
 export const AI_LABEL_SCHEMA = {
   type: 'object',
   additionalProperties: false,
-  required: ['is_nutrition_label', 'basis', 'portion_size', 'package_size', 'product_name', 'values', 'uncertain', 'note'],
+  required: ['is_nutrition_label', 'basis', 'portion_size', 'package_size', 'product_name', 'barcode', 'values', 'uncertain', 'note'],
   properties: {
     is_nutrition_label: { type: 'boolean' },
     basis: { type: 'string', enum: ['100g', '100ml', 'portion'] },
     portion_size: nullableNumber,
     package_size: nullableNumber,
     product_name: { anyOf: [{ type: 'string' }, { type: 'null' }] },
+    barcode: { anyOf: [{ type: 'string' }, { type: 'null' }] },
     values: {
       type: 'object',
       additionalProperties: false,
@@ -59,7 +62,8 @@ Przepisz z niej wartości dokładnie tak, jak są wydrukowane. Zasady:
 - Do „uncertain” dodaj każde pole, którego odczyt nie jest pewny (rozmazane, ucięte, odblask, możliwy brak przecinka).
 - portion_size: wielkość porcji w g/ml, jeśli jest podana. package_size: masa/objętość netto całego opakowania, tylko jeśli widać ją na zdjęciu.
 - product_name: nazwa produktu tylko, jeśli jest widoczna na zdjęciu, inaczej null.
-- Jeśli na zdjęciu nie ma tabeli wartości odżywczych, ustaw is_nutrition_label = false i wszystkie wartości na null.
+- barcode: same cyfry kodu kreskowego EAN/UPC wydrukowane pod paskami, tylko jeśli kod jest na zdjęciu i wszystkie cyfry są czytelne; inaczej null. Wypełnij je także wtedy, gdy na zdjęciu jest sam kod bez tabeli.
+- Jeśli na zdjęciu nie ma tabeli wartości odżywczych, ustaw is_nutrition_label = false i wszystkie wartości w „values” na null.
 - note: jedno krótkie zdanie po polsku o problemach z odczytem (albo pusty tekst).`;
 
 const KEY_MAP: Record<NutrientKey, AiValueKey> = {
@@ -68,6 +72,13 @@ const KEY_MAP: Record<NutrientKey, AiValueKey> = {
 
 function num(v: unknown): number | null {
   return typeof v === 'number' && Number.isFinite(v) ? v : null;
+}
+
+/** Only a full code with a correct check digit — a misread digit must not attach the product to someone else's barcode. */
+export function cleanBarcode(v: unknown): string | null {
+  if (typeof v !== 'string') return null;
+  const code = normalizeBarcode(v);
+  return isValidBarcode(code) ? code : null;
 }
 
 /** Strict check of the model's answer; throws on anything unexpected. */
@@ -83,6 +94,7 @@ export function validateAiLabel(raw: unknown): AiLabel {
     portion_size: num(o.portion_size),
     package_size: num(o.package_size),
     product_name: typeof o.product_name === 'string' && o.product_name.trim() ? o.product_name.trim() : null,
+    barcode: cleanBarcode(o.barcode),
     values,
     uncertain: Array.isArray(o.uncertain) ? o.uncertain.filter((k): k is AiValueKey => (AI_VALUE_KEYS as readonly string[]).includes(k)) : [],
     note: typeof o.note === 'string' ? o.note : '',
@@ -119,5 +131,6 @@ export function tableFromAi(ai: AiLabel): ParsedTable {
     rows: ai.note ? [ai.note] : [],
     packageSize: ai.package_size && ai.package_size > 0 ? ai.package_size : null,
     productName: ai.product_name,
+    barcode: ai.barcode,
   });
 }

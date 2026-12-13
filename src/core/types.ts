@@ -30,6 +30,11 @@ export interface Product {
   lastUsedAt: number | null;
   createdAt: number;
   updatedAt: number;
+  /**
+   * Glycemic index entered by the user (0–100). null = cleared/unknown;
+   * undefined = not touched (an upsert then keeps the stored value).
+   */
+  gi?: number | null;
 }
 
 export interface Entry {
@@ -50,6 +55,8 @@ export interface Entry {
   groupId: string | null;
   groupName: string | null;
   createdAt: number;
+  /** Snapshot of the product's glycemic index, if known. */
+  gi?: number | null;
 }
 
 export interface Meal {

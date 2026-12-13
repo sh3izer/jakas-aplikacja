@@ -22,6 +22,8 @@ export interface Settings {
   haptics: boolean;
   /** Access code for AI label scanning (must match KES_ACCESS_CODE on the server). */
   aiScanCode: string;
+  /** Show glycemic load (for insulin resistance). Off by default. */
+  glycemicLoad: boolean;
 }
 
 export const MACRO_PALETTE = ['#4F7CFF', '#8B6CFF', '#1FB5A9', '#3FB66B', '#F2B53A', '#FF8A3D', '#F0566E', '#E36FD1', '#7A8494'];
@@ -39,6 +41,7 @@ export const DEFAULT_SETTINGS: Settings = {
   ],
   haptics: true,
   aiScanCode: '',
+  glycemicLoad: false,
 };
 
 export const SECTION_LABELS: Record<SectionId, string> = {

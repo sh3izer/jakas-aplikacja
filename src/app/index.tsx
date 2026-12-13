@@ -13,7 +13,8 @@ import { EntryList } from '../components/Lists';
 import { Card, Empty, IconButton, Press, SectionTitle, T, tap } from '../components/ui';
 import { confirm, showActions, showError } from '../components/actions';
 import { monthGrid } from '../core/dates';
-import { sumNutrients } from '../core/nutrition';
+import { formatNumber, sumNutrients } from '../core/nutrition';
+import { GL_LEVEL_LABEL, dailyGlLevel, dailyGlycemicLoad } from '../core/glycemic';
 import type { Entry } from '../core/types';
 import { entryNutrients } from '../db/repo';
 import { getRepo } from '../services/database';
@@ -52,6 +53,11 @@ export default function Home() {
 
   const sums = useMemo(() => sumNutrients(entries.map(entryNutrients)), [entries]);
   const totals = sums.values;
+  const dayGl = useMemo(() => {
+    if (!settings.glycemicLoad || entries.length === 0) return null;
+    const r = dailyGlycemicLoad(entries.map((e) => ({ gi: e.gi, carbs: entryNutrients(e).carbs })));
+    return { ...r, level: dailyGlLevel(r.total) };
+  }, [entries, settings.glycemicLoad]);
   const onMonthChange = useCallback((m: string) => setMonth(m), []);
 
   if (!settings.onboarded) return <Redirect href="/onboarding" />;
@@ -97,9 +103,22 @@ export default function Home() {
       />
     ),
     extras: (
-      <Card style={{ flexDirection: 'row', gap: space(4), paddingVertical: space(4) }}>
-        <View style={{ flex: 1 }}><MacroBar label="Cukry" value={totals.sugars} goal={null} color={t.textMuted} last missing={sums.missing.sugars} total={entries.length} /></View>
-        <View style={{ flex: 1 }}><MacroBar label="Sól" value={totals.salt} goal={null} color={t.textMuted} last missing={sums.missing.salt} total={entries.length} /></View>
+      <Card style={{ paddingVertical: space(4) }}>
+        <View style={{ flexDirection: 'row', gap: space(4) }}>
+          <View style={{ flex: 1 }}><MacroBar label="Cukry" value={totals.sugars} goal={null} color={t.textMuted} last missing={sums.missing.sugars} total={entries.length} /></View>
+          <View style={{ flex: 1 }}><MacroBar label="Sól" value={totals.salt} goal={null} color={t.textMuted} last missing={sums.missing.salt} total={entries.length} /></View>
+        </View>
+        {settings.glycemicLoad && dayGl ? (
+          <View testID="day-gl" style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: space(4) }}>
+            <T v="label">Ładunek glikemiczny</T>
+            <T v="caption" style={{ flexShrink: 1, textAlign: 'right', marginLeft: space(3) }}>
+              <T v="number" style={{ fontSize: 14, color: dayGl.level === 'low' ? t.success : dayGl.level === 'medium' ? t.warning : t.danger }}>
+                {dayGl.withoutGi > 0 ? '≥ ' : ''}{formatNumber(dayGl.total, 0)} · {GL_LEVEL_LABEL[dayGl.level]}
+              </T>
+              {dayGl.withoutGi > 0 ? `  (bez IG: ${dayGl.withoutGi} ${dayGl.withoutGi === 1 ? 'produkt' : 'prod.'})` : ''}
+            </T>
+          </View>
+        ) : null}
       </Card>
     ),
     entries: (

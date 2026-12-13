@@ -8,7 +8,7 @@
  * Walks through: onboarding -> search -> custom product -> portion (150 g)
  * -> home totals -> calendar -> dark mode. Fails on any assertion/console error.
  */
-const { chromium } = require('playwright');
+const { chromium, devices: pwDevices } = require('playwright');
 const fs = require('node:fs');
 
 const base = process.argv[2] || 'http://localhost:8099';
@@ -17,10 +17,22 @@ const fakeCamera = process.argv[4];
 const tableCamera = process.argv[5];
 fs.mkdirSync(outDir, { recursive: true });
 
+// Full-screen PWA sizes (added to the home screen) plus browser-tab sizes from
+// Playwright's descriptors (their user agent, pixel ratio, touch; the area left
+// by Safari/Chrome bars). The engine is Chromium for all of them — WebKit is
+// not installed here, so Safari-specific behaviour is not covered.
+const descriptor = (n) => {
+  const { defaultBrowserType, ...rest } = pwDevices[n];
+  return rest;
+};
 const devices = [
   { name: 'iphone-se', width: 375, height: 667 },
   { name: 'iphone-15', width: 393, height: 852 },
   { name: 'iphone-15-pro-max', width: 430, height: 932 },
+  { name: 'iphone-se-1gen-safari', desc: descriptor('iPhone SE') },
+  { name: 'iphone-15-safari', desc: descriptor('iPhone 15') },
+  { name: 'android-pixel-7-chrome', desc: descriptor('Pixel 7') },
+  { name: 'android-galaxy-s24-chrome', desc: descriptor('Galaxy S24') },
 ];
 
 function assert(cond, msg) {
@@ -33,7 +45,8 @@ function assert(cond, msg) {
   });
   let failures = 0;
   for (const d of devices) {
-    const ctx = await browser.newContext({ viewport: { width: d.width, height: d.height }, deviceScaleFactor: 2, isMobile: true, hasTouch: true, colorScheme: 'light', permissions: ['camera'] });
+    const ctx = await browser.newContext({ ...(d.desc ?? { viewport: { width: d.width, height: d.height }, deviceScaleFactor: 2, isMobile: true, hasTouch: true }), colorScheme: 'light', permissions: ['camera'] });
+    const vw = d.desc ? d.desc.viewport.width : d.width;
     const page = await ctx.newPage();
     const errors = [];
     page.on('pageerror', (e) => errors.push(String(e)));
@@ -48,6 +61,16 @@ function assert(cond, msg) {
       await page.getByTestId('goal-carbs').fill('280');
       await page.getByTestId('goal-fat').fill('80');
       await page.getByTestId('goal-fiber').fill('30');
+      // A focused field must not draw a browser outline sticking out of its box.
+      await page.getByTestId('goal-kcal').focus();
+      const focus = await page.getByTestId('goal-kcal').evaluate((el) => {
+        const cs = getComputedStyle(el);
+        const r = el.parentElement.getBoundingClientRect();
+        return { outline: cs.outlineStyle === 'none' || parseFloat(cs.outlineWidth) === 0, left: r.left, right: r.right };
+      });
+      assert(focus.outline, 'focused input has no browser outline');
+      assert(focus.left >= 0 && focus.right <= vw + 0.5, `field inside the screen (${focus.left}–${focus.right} of ${vw})`);
+      await shot('01b-focused-field');
       await page.getByTestId('onboarding-save').click();
       await page.getByTestId('add-button').waitFor();
       await page.waitForTimeout(800);
@@ -235,9 +258,10 @@ function assert(cond, msg) {
     await p2.route('**/.netlify/functions/scan-label', async (route) => {
       if (route.request().method() === 'GET') return route.fulfill({ json: { enabled: true } });
       posted = route.request().postDataJSON();
+      await new Promise((r) => setTimeout(r, 1500)); // like a real model call: the photo must stay frozen meanwhile
       if (posted.code !== 'kod123') return route.fulfill({ status: 401, json: { error: 'Nieprawidłowy kod dostępu' } });
       return route.fulfill({ json: { label: {
-        is_nutrition_label: true, basis: '100g', portion_size: 30, package_size: 500, product_name: 'Granola testowa',
+        is_nutrition_label: true, basis: '100g', portion_size: 30, package_size: 500, product_name: 'Granola testowa', barcode: '5 900259 000804',
         values: { kcal: 368, kj: 1554, fat: 6.5, carbs: 60, sugars: 1.2, fiber: 9.8, protein: 13, salt: 0.02, sodium_mg: null },
         uncertain: ['fiber'], note: '',
       } } });
@@ -257,6 +281,8 @@ function assert(cond, msg) {
       await p2.getByText('Tabela (OCR)').click();
       await p2.getByText('Odczyt AI').waitFor({ timeout: 10000 });
       await p2.getByTestId('shutter').click();
+      await p2.getByTestId('frozen-shot').waitFor({ timeout: 5000 });
+      await p2.screenshot({ path: `${outDir}/ai-frozen.png` });
       await p2.getByTestId('nutrient-kcal').waitFor({ timeout: 30000 });
       await p2.waitForTimeout(500);
       await p2.screenshot({ path: `${outDir}/ai-review.png` });
@@ -264,6 +290,8 @@ function assert(cond, msg) {
       assert(await p2.getByTestId('nutrient-kcal').inputValue() === '368', 'AI kcal 368');
       assert(await p2.getByTestId('package-size').inputValue() === '500', 'package size prefilled');
       assert(await p2.getByTestId('product-name').inputValue() === 'Granola testowa', 'name prefilled');
+      assert(await p2.getByTestId('product-barcode').inputValue() === '5900259000804', 'barcode read from the photo');
+      assert(await p2.getByText(/^Kod kreskowy odczytano ze zdjęcia/).count() === 1, 'barcode-from-photo notice');
       assert(await p2.getByText('Do sprawdzenia: 1').count() === 1, 'uncertain fiber must be confirmed');
       await p2.getByLabel('Potwierdź wartość').click();
       await p2.getByTestId('product-save').click();
@@ -308,6 +336,57 @@ function assert(cond, msg) {
       failures++;
       await p3.screenshot({ path: `${outDir}/paste-failure.png` }).catch(() => {});
       console.error(`✗ paste-live-text: ${e.message}`);
+    }
+
+    // Barcode from a still photo (live camera here shows a table, not a code),
+    // picked into the product form; then glycemic load with the option on.
+    const ctx4 = await b.newContext({ viewport: { width: 375, height: 667 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true, permissions: ['camera'] });
+    const p4 = await ctx4.newPage();
+    try {
+      let codeImg = null;
+      if (fakeCamera) {
+        const buf = fs.readFileSync(fakeCamera);
+        codeImg = `${outDir}/barcode-photo.jpg`;
+        fs.writeFileSync(codeImg, buf.subarray(0, buf.indexOf(Buffer.from([0xff, 0xd9])) + 2));
+      }
+      await p4.goto(base);
+      await p4.getByTestId('goal-kcal').waitFor({ timeout: 20000 });
+      await p4.getByTestId('onboarding-save').click();
+      await p4.getByLabel('Ustawienia').click();
+      await p4.getByTestId('gl-switch').click();
+      await p4.getByLabel('Zamknij').first().click();
+      await p4.getByTestId('add-button').click();
+      await p4.getByText('Własny produkt').click();
+      await p4.getByTestId('product-name').fill('Test: kasza');
+      if (codeImg) {
+        await p4.getByTestId('pick-barcode').click();
+        const [chooser] = await Promise.all([p4.waitForEvent('filechooser'), p4.getByTestId('barcode-photo').click()]);
+        await chooser.setFiles(codeImg);
+        await p4.getByTestId('product-name').waitFor({ timeout: 20000 });
+        await p4.waitForTimeout(300);
+        assert(await p4.getByTestId('product-barcode').inputValue() === '5901234123457', 'code decoded from photo and returned to the form');
+        assert(await p4.getByTestId('product-name').inputValue() === 'Test: kasza', 'form kept its input');
+      }
+      await p4.getByTestId('nutrient-kcal').fill('350');
+      await p4.getByTestId('nutrient-carbs').fill('78');
+      await p4.getByTestId('product-gi').fill('50');
+      await p4.screenshot({ path: `${outDir}/gl-form.png` });
+      await p4.getByTestId('product-save').click();
+      await p4.getByTestId('amount-input').fill('150');
+      await p4.waitForTimeout(300);
+      const gl = await p4.getByTestId('gl-value').innerText();
+      assert(/^5[89] · wysoki$/.test(gl), `ŁG 50 × 117 g / 100 ≈ 58,5 → high, got "${gl}"`);
+      await p4.screenshot({ path: `${outDir}/gl-portion.png` });
+      await p4.getByTestId('portion-submit').click();
+      await p4.getByTestId('day-gl').waitFor({ timeout: 10000 });
+      const day = await p4.getByTestId('day-gl').innerText();
+      assert(/5[89] · niski/.test(day), `day total ≈ 59 (< 80 = low), got "${day}"`);
+      await p4.screenshot({ path: `${outDir}/gl-home.png`, fullPage: true });
+      console.log(`✓ barcode-photo + glycemic-load${codeImg ? '' : ' (bez zdjęcia kodu)'}`);
+    } catch (e) {
+      failures++;
+      await p4.screenshot({ path: `${outDir}/gl-failure.png` }).catch(() => {});
+      console.error(`✗ barcode-photo + glycemic-load: ${e.message}`);
     }
     await b.close();
   }

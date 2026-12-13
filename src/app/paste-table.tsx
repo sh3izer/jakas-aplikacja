@@ -8,7 +8,7 @@ import React, { useState } from 'react';
 import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet, TextInput, View } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { Button, SheetHeader, T, tap } from '../components/ui';
+import { Button, SheetHeader, T, tap, noWebOutline } from '../components/ui';
 import { alert } from '../components/actions';
 import { NUTRIENT_KEYS } from '../core/nutrition';
 import { parsePastedTable } from '../core/ocr/pastedText';
@@ -69,7 +69,7 @@ export default function PasteTable() {
           autoCapitalize="none"
           placeholder={'Tu wklej lub zeskanuj tekst tabeli\nnp. „Tłuszcz 6,5 g …”'}
           placeholderTextColor={t.textFaint}
-          style={[styles.input, { backgroundColor: t.surfaceAlt, color: t.text }]}
+          style={[styles.input, noWebOutline, { backgroundColor: t.surfaceAlt, color: t.text }]}
           accessibilityLabel="Tekst tabeli wartości odżywczych"
         />
         <View style={{ flexDirection: 'row', gap: space(2), marginTop: space(2) }}>

@@ -7,6 +7,7 @@ const base = (values: Partial<AiLabel['values']>, extra: Partial<AiLabel> = {}):
   portion_size: null,
   package_size: null,
   product_name: null,
+  barcode: null,
   values: { kcal: null, kj: null, fat: null, carbs: null, sugars: null, fiber: null, protein: null, salt: null, sodium_mg: null, ...values },
   uncertain: [],
   note: '',
@@ -69,6 +70,20 @@ describe('validateAiLabel', () => {
   it('schema lists every property as required (structured outputs)', () => {
     expect([...AI_LABEL_SCHEMA.required].sort()).toEqual(Object.keys(AI_LABEL_SCHEMA.properties).sort());
     expect([...AI_LABEL_SCHEMA.properties.values.required].sort()).toEqual(Object.keys(AI_LABEL_SCHEMA.properties.values.properties).sort());
+  });
+});
+
+describe('AI label: barcode', () => {
+  it('keeps a printed EAN-13 with a valid check digit', () => {
+    const v = validateAiLabel({ ...base(granola), barcode: '5 900259 000804' });
+    expect(v.barcode).toBe('5900259000804');
+    expect(tableFromAi(v).barcode).toBe('5900259000804');
+  });
+
+  it('drops a code with a wrong check digit or missing digits', () => {
+    expect(validateAiLabel({ ...base(granola), barcode: '5900259000805' }).barcode).toBeNull();
+    expect(validateAiLabel({ ...base(granola), barcode: '590025900' }).barcode).toBeNull();
+    expect(validateAiLabel({ ...base(granola), barcode: 42 }).barcode).toBeNull();
   });
 });
 

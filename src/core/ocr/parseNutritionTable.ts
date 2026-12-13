@@ -48,6 +48,8 @@ export interface ParsedTable {
   /** Net weight/volume of the whole package, if it was visible. */
   packageSize?: number | null;
   productName?: string | null;
+  /** EAN read from the photo (AI only), check digit verified. */
+  barcode?: string | null;
 }
 
 export const LOW_CONFIDENCE = 0.8;

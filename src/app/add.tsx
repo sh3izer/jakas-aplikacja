@@ -8,7 +8,7 @@ import { router, useLocalSearchParams } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { ProductRow } from '../components/Lists';
-import { Divider, Empty, IconName, Press, SectionTitle, SheetHeader, T } from '../components/ui';
+import { Divider, Empty, IconName, Press, SectionTitle, SheetHeader, T, noWebOutline } from '../components/ui';
 import { showError } from '../components/actions';
 import { dayTitle } from '../core/dates';
 import type { Product } from '../core/types';
@@ -194,7 +194,7 @@ function SearchInput({ value, onChange }: { value: string; onChange: (v: string)
       returnKeyType="search"
       autoCorrect={false}
       clearButtonMode="never"
-      style={{ flex: 1, color: t.text, fontSize: 17, marginLeft: 8, paddingVertical: 12 }}
+      style={[{ flex: 1, minWidth: 0, color: t.text, fontSize: 17, marginLeft: 8, paddingVertical: 12 }, noWebOutline]}
     />
   );
 }

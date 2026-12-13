@@ -2,8 +2,8 @@
  * Design-system primitives. Everything visual goes through these so the look
  * stays consistent and themable.
  */
-import React from 'react';
-import { ActivityIndicator, Pressable, StyleProp, StyleSheet, Text, TextInput, TextInputProps, TextStyle, View, ViewStyle } from 'react-native';
+import React, { useState } from 'react';
+import { ActivityIndicator, Platform, Pressable, StyleProp, StyleSheet, Text, TextInput, TextInputProps, TextStyle, View, ViewStyle } from 'react-native';
 import Animated, { useAnimatedStyle, useSharedValue, withSpring } from 'react-native-reanimated';
 import * as Haptics from 'expo-haptics';
 import { Ionicons } from '@expo/vector-icons';
@@ -130,18 +130,34 @@ export function Chip({ label, active, onPress, icon }: { label: string; active?:
   );
 }
 
-export function Field({ label, suffix, warning, containerStyle, style, ...rest }: TextInputProps & { label?: string; suffix?: string; warning?: string | null; containerStyle?: StyleProp<ViewStyle> }) {
+/**
+ * Browsers draw their own focus outline around inputs; inside our rounded
+ * fields it sticks out past the edges. Focus is shown by the field border.
+ */
+export const noWebOutline = (Platform.OS === 'web' ? { outlineStyle: 'none', outlineWidth: 0 } : {}) as TextStyle;
+
+export function Field({ label, suffix, right, warning, containerStyle, style, onFocus, onBlur, ...rest }: TextInputProps & { label?: string; suffix?: string; right?: React.ReactNode; warning?: string | null; containerStyle?: StyleProp<ViewStyle> }) {
   const t = useTheme();
+  const [focused, setFocused] = useState(false);
   return (
     <View style={containerStyle}>
       {label ? <T v="caption" style={{ marginBottom: 6 }}>{label}</T> : null}
-      <View style={[styles.field, { backgroundColor: t.surfaceAlt, borderColor: warning ? t.warning : 'transparent' }]}>
+      <View style={[styles.field, { backgroundColor: t.surfaceAlt, borderColor: warning ? t.warning : focused ? t.textMuted : 'transparent' }]}>
         <TextInput
           placeholderTextColor={t.textFaint}
-          style={[{ flex: 1, color: t.text, fontSize: 17, paddingVertical: 12 }, style]}
+          style={[{ flex: 1, minWidth: 0, color: t.text, fontSize: 17, paddingVertical: 12 }, noWebOutline, style]}
+          onFocus={(e) => {
+            setFocused(true);
+            onFocus?.(e);
+          }}
+          onBlur={(e) => {
+            setFocused(false);
+            onBlur?.(e);
+          }}
           {...rest}
         />
         {suffix ? <T v="label" color={t.textMuted}>{suffix}</T> : null}
+        {right}
       </View>
       {warning?.trim() ? <T v="caption" color={t.warning} style={{ marginTop: 4 }}>{warning}</T> : null}
     </View>

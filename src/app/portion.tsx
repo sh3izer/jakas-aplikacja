@@ -10,7 +10,7 @@ import { KeyboardAvoidingView, Linking, Platform, ScrollView, StyleSheet, TextIn
 import { router, useLocalSearchParams } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
-import { Button, Chip, Divider, Notice, Press, SheetHeader, StatusBadge, T, tap } from '../components/ui';
+import { Button, Chip, Divider, Notice, Press, SheetHeader, StatusBadge, T, tap, noWebOutline } from '../components/ui';
 import { confirm, showError } from '../components/actions';
 import { dayTitle, daySubtitle } from '../core/dates';
 import {
@@ -22,6 +22,7 @@ import { productReference } from '../db/repo';
 import { getRepo } from '../services/database';
 import { getMealDraft, recallProduct, setMealDraft } from '../state/handoff';
 import { useSettings } from '../state/settings';
+import { GL_LEVEL_LABEL, glycemicLoad, portionGlLevel } from '../core/glycemic';
 import { notifyDataChanged, useDataVersion, useSelectedDay } from '../state/store';
 import { radius, space, useTheme } from '../theme';
 
@@ -57,7 +58,7 @@ export default function Portion() {
           id: e.productId ?? e.id, name: e.name, brand: e.brand, barcode: null, source: 'user', status: p?.status ?? 'user',
           unit: e.unit, refAmount: e.refAmount, nutrients: e.ref, servings: p && p.unit === e.unit ? p.servings : [],
           sourceUrl: p?.sourceUrl ?? null, verifiedAt: p?.verifiedAt ?? null, favorite: p?.favorite ?? false, userModified: false,
-          lastUsedAt: null, createdAt: 0, updatedAt: 0,
+          lastUsedAt: null, createdAt: 0, updatedAt: 0, gi: e.gi ?? null,
         };
         setProduct(snapshot);
         const s = e.servingLabel ? snapshot.servings.find((x) => x.label === e.servingLabel) : undefined;
@@ -88,6 +89,8 @@ export default function Portion() {
   const valid = quantity != null && quantity > 0 && quantity <= 100000;
   const computed = useMemo(() => (product && valid ? scaleNutrients(productReference(product), quantity!) : null), [product, valid, quantity]);
   const hasData = !!product && isFiniteNumber(product.nutrients.kcal);
+  const gl = settings.glycemicLoad && computed ? glycemicLoad(product?.gi, computed.carbs) : null;
+  const glColor = (lvl: ReturnType<typeof portionGlLevel>) => (lvl === 'low' ? t.success : lvl === 'medium' ? t.warning : t.danger);
 
   if (notFound) {
     return (
@@ -203,7 +206,7 @@ export default function Portion() {
                   keyboardType="decimal-pad"
                   selectTextOnFocus
                   autoFocus={editing}
-                  style={[styles.amountInput, { color: valid ? t.text : t.danger }]}
+                  style={[styles.amountInput, noWebOutline, { color: valid ? t.text : t.danger }]}
                   accessibilityLabel="Ilość"
                 />
                 <T v="heading" color={t.textMuted}>{unit.kind === 'serving' ? `× ${unit.serving.label}` : baseLabel}</T>
@@ -254,6 +257,35 @@ export default function Portion() {
                 Na {product.unit === 'portion' ? '1 porcję' : `${formatNumber(product.refAmount, 0)} ${product.unit}`}: {formatNutrient('kcal', product.nutrients.kcal)} · B {formatNutrient('protein', product.nutrients.protein)} · W {formatNutrient('carbs', product.nutrients.carbs)} · T {formatNutrient('fat', product.nutrients.fat)}
               </T>
             </View>
+
+            {settings.glycemicLoad ? (
+              <View testID="gl-card" style={[styles.table, { backgroundColor: t.surface, borderColor: t.border, marginTop: space(3) }]}>
+                {gl != null ? (
+                  <>
+                    <View style={styles.nRow}>
+                      <T v="label">Ładunek glikemiczny</T>
+                      <T v="number" testID="gl-value" style={{ fontSize: 15, color: glColor(portionGlLevel(gl)) }}>
+                        {formatNumber(gl, 0)} · {GL_LEVEL_LABEL[portionGlLevel(gl)]}
+                      </T>
+                    </View>
+                    <T v="caption" style={{ paddingBottom: space(3) }}>
+                      IG {formatNumber(product.gi!, 0)} × {formatNumber(computed!.carbs!, 1)} g węglowodanów ÷ 100. Do 10 niski, 11–19 średni, od 20 wysoki.
+                    </T>
+                  </>
+                ) : (
+                  <View style={[styles.nRow, { gap: space(3) }]}>
+                    <T v="label" color={t.textMuted} style={{ flex: 1 }}>
+                      {product.gi == null ? 'Ładunek glikemiczny: brak IG produktu' : 'Ładunek glikemiczny: brak danych o węglowodanach'}
+                    </T>
+                    {product.gi == null && !editing && params.productId ? (
+                      <Press testID="add-gi" onPress={() => router.push({ pathname: '/product-form', params: { id: product.id } })} hitSlop={8} accessibilityLabel="Dodaj indeks glikemiczny">
+                        <T v="label" color={t.accent}>Dodaj IG</T>
+                      </Press>
+                    ) : null}
+                  </View>
+                )}
+              </View>
+            ) : null}
           </>
         )}
 

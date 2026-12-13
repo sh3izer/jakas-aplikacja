@@ -160,6 +160,18 @@ export default function SettingsScreen() {
           ))}
         </View>
 
+        <SectionTitle>Insulinooporność</SectionTitle>
+        <View style={[styles.card, { backgroundColor: t.surface, borderColor: t.border, paddingVertical: space(2) }]}>
+          <View style={styles.row}>
+            <T v="label" style={{ flex: 1 }}>Ładunek glikemiczny (ŁG)</T>
+            <Switch testID="gl-switch" value={settings.glycemicLoad} onValueChange={(v) => update({ glycemicLoad: v })} accessibilityLabel="Pokazuj ładunek glikemiczny" />
+          </View>
+          <T v="caption" color={t.textMuted} style={{ paddingBottom: space(3), lineHeight: 18 }}>
+            ŁG = IG × węglowodany w porcji (g) ÷ 100. Porcja: do 10 niski, 11–19 średni, od 20 wysoki; dzień: poniżej 80 niski, powyżej 120 wysoki.
+            Indeks glikemiczny (IG) wpisujesz sam przy produkcie, np. z tabel IG — aplikacja go nie zgaduje. To informacja pomocnicza, nie zalecenie medyczne.
+          </T>
+        </View>
+
         <SectionTitle>Inne</SectionTitle>
         <View style={[styles.card, { backgroundColor: t.surface, borderColor: t.border, paddingVertical: space(2) }]}>
           <View style={styles.row}>

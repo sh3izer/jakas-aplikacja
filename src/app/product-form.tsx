@@ -3,9 +3,9 @@
  * fields the OCR was unsure about are highlighted and MUST be confirmed
  * (or corrected) by the user before the product can be saved.
  */
-import React, { useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet, View } from 'react-native';
-import { router, useLocalSearchParams } from 'expo-router';
+import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { Button, Chip, Field, Notice, Press, SectionTitle, SheetHeader, T } from '../components/ui';
@@ -17,8 +17,11 @@ import {
 import type { Product } from '../core/types';
 import { newId } from '../core/types';
 import { getRepo } from '../services/database';
-import { recallProduct, takePendingOcr } from '../state/handoff';
+import { recallProduct, takePendingOcr, takePickedBarcode } from '../state/handoff';
+import { isValidBarcode, normalizeBarcode } from '../core/off';
 import { notifyDataChanged } from '../state/store';
+import { useSettings } from '../state/settings';
+import { isValidGi } from '../core/glycemic';
 import { radius, space, useTheme } from '../theme';
 
 type Review = Partial<Record<NutrientKey | 'basis', { reason?: string; confirmed: boolean }>>;
@@ -31,11 +34,24 @@ export default function ProductForm() {
   const [name, setName] = useState(params.name ?? '');
   const [brand, setBrand] = useState('');
   const [barcode, setBarcode] = useState(params.barcode ?? '');
+  const [barcodeFromPhoto, setBarcodeFromPhoto] = useState(false);
+  // Code picked on the scanner (mode=pick) — read when this screen regains focus.
+  useFocusEffect(
+    useCallback(() => {
+      const picked = takePickedBarcode();
+      if (picked) {
+        setBarcode(picked);
+        setBarcodeFromPhoto(false);
+      }
+    }, []),
+  );
   const [unit, setUnit] = useState<BasisUnit>('g');
   const [values, setValues] = useState<Record<NutrientKey, string>>(() => Object.fromEntries(NUTRIENT_KEYS.map((k) => [k, ''])) as Record<NutrientKey, string>);
   const [servingLabel, setServingLabel] = useState('');
   const [servingSize, setServingSize] = useState('');
   const [packageSize, setPackageSize] = useState('');
+  const [gi, setGi] = useState('');
+  const { settings } = useSettings();
   const [review, setReview] = useState<Review>({});
   const [fromOcr, setFromOcr] = useState(false);
   const [ocrRows, setOcrRows] = useState<string[]>([]);
@@ -51,6 +67,7 @@ export default function ProductForm() {
           setOcrRows(tb.rows);
           setUnit(tb.basis.unit);
           if (pending.barcode) setBarcode(pending.barcode);
+          if (pending.barcodeFromPhoto) setBarcodeFromPhoto(true);
           const v = {} as Record<NutrientKey, string>;
           const r: Review = {};
           for (const k of NUTRIENT_KEYS) {
@@ -85,6 +102,7 @@ export default function ProductForm() {
             setServingSize(formatNumber(portion.size, 1));
           }
           if (pkg) setPackageSize(formatNumber(pkg.size, 1));
+          if (p.gi != null) setGi(formatNumber(p.gi, 1));
         }
       }
     })().catch(showError);
@@ -135,6 +153,18 @@ export default function ProductForm() {
       alert('Całe opakowanie', 'Masa opakowania musi być liczbą większą od zera.');
       return;
     }
+    // Kept as is when unchanged (older entries may carry shop-internal codes).
+    const unchanged = barcode.trim() === (existing?.barcode ?? '');
+    const code = unchanged ? barcode.trim() : barcode.trim() ? normalizeBarcode(barcode) : '';
+    if (!unchanged && code && !isValidBarcode(code)) {
+      alert('Kod kreskowy', 'Ten kod ma nieprawidłową cyfrę kontrolną. Sprawdź cyfry pod kodem albo zeskanuj go przyciskiem obok pola.');
+      return;
+    }
+    const giValue = parseDecimal(gi);
+    if (settings.glycemicLoad && gi.trim() && !isValidGi(giValue)) {
+      alert('Indeks glikemiczny', 'IG to liczba od 0 do 100 (glukoza = 100).');
+      return;
+    }
     const servings: Serving[] = [];
     if (unit !== 'portion') {
       if (size) servings.push({ label: servingLabel.trim() && servingLabel.trim() !== PACKAGE_LABEL ? servingLabel.trim() : 'porcja', size });
@@ -149,7 +179,7 @@ export default function ProductForm() {
           id: existing?.id ?? newId(fromOcr ? 'o' : 'u'),
           name: name.trim(),
           brand: brand.trim() || null,
-          barcode: barcode.trim() || null,
+          barcode: code || null,
           source: existing?.source ?? (fromOcr ? 'ocr' : 'user'),
           status: 'user',
           unit,
@@ -163,6 +193,8 @@ export default function ProductForm() {
           lastUsedAt: existing?.lastUsedAt ?? null,
           createdAt: existing?.createdAt ?? now,
           updatedAt: now,
+          // Untouched when the option is off, so turning it off never erases saved values.
+          gi: settings.glycemicLoad ? (gi.trim() ? giValue : null) : undefined,
         };
         await (await getRepo()).upsertProduct(p);
         notifyDataChanged();
@@ -209,8 +241,27 @@ export default function ProductForm() {
           <Field testID="product-name" label="Nazwa" value={name} onChangeText={setName} placeholder="np. Twaróg półtłusty" autoFocus={!existing && !fromOcr} />
           <View style={{ flexDirection: 'row', gap: space(3) }}>
             <Field containerStyle={{ flex: 1 }} label="Marka / sieć (opcjonalnie)" value={brand} onChangeText={setBrand} placeholder="—" />
-            <Field containerStyle={{ flex: 1 }} testID="product-barcode" label="Kod kreskowy" value={barcode} onChangeText={setBarcode} keyboardType="number-pad" placeholder="—" />
+            <Field
+              containerStyle={{ flex: 1 }}
+              testID="product-barcode"
+              label="Kod kreskowy"
+              value={barcode}
+              onChangeText={(v) => {
+                setBarcode(v);
+                setBarcodeFromPhoto(false);
+              }}
+              keyboardType="number-pad"
+              placeholder="—"
+              right={
+                <Press testID="pick-barcode" onPress={() => router.push({ pathname: '/scan', params: { mode: 'pick' } })} accessibilityLabel="Zeskanuj kod kreskowy" hitSlop={8} style={{ marginLeft: 6 }}>
+                  <Ionicons name="barcode-outline" size={22} color={t.accent} />
+                </Press>
+              }
+            />
           </View>
+          {barcodeFromPhoto ? (
+            <Notice kind="info">Kod kreskowy odczytano ze zdjęcia (cyfra kontrolna się zgadza). Sprawdź go — po zapisaniu ten produkt znajdzie się od razu po zeskanowaniu kodu.</Notice>
+          ) : null}
         </View>
 
         <SectionTitle>Wartości podane na</SectionTitle>
@@ -258,6 +309,21 @@ export default function ProductForm() {
           })}
           <T v="caption">Puste pole = brak danych (nie zero). * pole wymagane.</T>
         </View>
+
+        {settings.glycemicLoad ? (
+          <>
+            <SectionTitle>Indeks glikemiczny</SectionTitle>
+            <View style={[styles.card, { backgroundColor: t.surface, borderColor: t.border }]}>
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: space(3) }}>
+                <T v="label" style={{ flex: 1 }}>IG produktu (0–100)</T>
+                <Field testID="product-gi" containerStyle={{ width: 140 }} value={gi} onChangeText={setGi} keyboardType="decimal-pad" placeholder="np. 55" accessibilityLabel="Indeks glikemiczny" />
+              </View>
+              <T v="caption" style={{ marginTop: 6, lineHeight: 18 }}>
+                Opcjonalnie. Nie ma go na etykietach — wpisz wartość z tabel IG. Z IG i węglowodanów policzę ładunek glikemiczny porcji.
+              </T>
+            </View>
+          </>
+        ) : null}
 
         {unit !== 'portion' ? (
           <>
