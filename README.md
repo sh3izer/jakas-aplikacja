@@ -16,7 +16,8 @@ Jeden kod źródłowy (React Native + TypeScript) działa w dwóch formach:
 - **Ekran główny**: pasek dnia rozwijany w kalendarz (poprzednie/przyszłe dni, „Dziś”), pierścień kalorii (spożyto / cel / pozostało), animowane paski białka, węglowodanów, tłuszczów i błonnika (ilość, cel, pozostało, %), cukry i sól, lista zjedzonych produktów.
 - **Dodawanie**: wyszukiwarka (lokalna baza + Open Food Facts online), ulubione, ostatnio używane, gramatura/ml/porcje z przeliczaniem na żywo.
 - **Skaner kodów kreskowych** EAN-13, EAN-8, UPC-A/E (z walidacją sumy kontrolnej) → lokalna baza → Open Food Facts → gdy brak: dodanie ręczne lub skan tabeli. Przy słabym świetle: **„Zdjęcie kodu”** — kod odczytywany ze zwykłego zdjęcia (a gdy włączony jest odczyt AI, model odczytuje też cyfry pod kodem). Skaner kodów otwiera się przyciskiem przy polu „Kod kreskowy” w formularzu produktu.
-- **Skan** (pierwszy przycisk w „Dodaj” i okrągły przycisk obok „Dodaj” na ekranie głównym): zdjęcie tabeli, a jeśli na zdjęciu jest kod kreskowy produktu zapisanego już w telefonie — od razu ten produkt.
+- **Skan** (pierwszy przycisk w „Dodaj” i okrągły przycisk obok „Dodaj” na ekranie głównym): kamera od razu szuka kodu kreskowego — znany produkt (z telefonu, z bazy offline albo z Open Food Facts online) otwiera się sam. Gdy go nie ma, robisz zdjęcie tabeli, a produkt zapisuje się razem z tym kodem.
+- **Baza produktów offline**: polskie produkty z Open Food Facts (oficjalny eksport danych, licencja ODbL), odświeżane automatycznie raz w miesiącu. Kod jest wyszukiwany w małej części bazy (1 plik); w Ustawieniach można pobrać całość na telefon, żeby skanowanie działało bez internetu.
 - **Odczyt tabeli wartości odżywczych**: zdjęcie lub plik z galerii → **odczyt przez AI** (zalecany, wymaga konfiguracji — patrz niżej) albo rozpoznanie na urządzeniu (tryb podstawowy, mało dokładny na zdjęciach z telefonu) → kcal, białko, tłuszcz, węglowodany, cukry, błonnik, sól; wykrywanie 100 g / 100 ml / porcji; polskie przecinki, „< 0,5 g”, mg, kJ→kcal, sód→sól. **Niepewne pola są oznaczone i nie da się zapisać produktu, dopóki ich nie potwierdzisz.** Wartości fizycznie niemożliwe (np. 9900 kcal albo 3000 g soli na 100 g) są odrzucane — pole zostaje puste do wpisania. Pole **masa netto opakowania** pozwala potem dodać „całe opakowanie” jednym dotknięciem. Po zrobieniu zdjęcia kadr zostaje zamrożony — nie trzeba dalej celować w tabelę. Odczyt AI przepisuje też **kod kreskowy** widoczny na zdjęciu (tylko z poprawną cyfrą kontrolną); zapisany produkt jest potem od razu znajdowany po zeskanowaniu kodu (lokalna baza w telefonie).
 - **Baza fast food (Polska)** z mechanizmem weryfikacji źródeł i aktualizacji (szczegóły niżej).
 - **Historia**: edycja ilości, usuwanie, „dodaj ponownie”, kopiowanie produktu / posiłku / całego dnia na inny dzień.
@@ -74,6 +75,16 @@ W obu przypadkach zdjęcie nie jest zapisywane ani na serwerze, ani w aplikacji,
 **Gdzie są dane?** W pamięci aplikacji na telefonie (IndexedDB). Uwaga: usunięcie ikony z ekranu początkowego usuwa też dane PWA — dlatego w *Ustawienia → Kopia zapasowa* jest **Eksportuj** (plik JSON do Plików / iCloud Drive) i **Przywróć**.
 
 ---
+
+### Baza produktów offline (Open Food Facts)
+
+Pliki `public/off/` (meta.json + 100 części według dwóch ostatnich cyfr kodu) buduje `scripts/build-off-pack.mts` z oficjalnego eksportu Open Food Facts (CSV, ok. 1 GB, przetwarzany strumieniowo — bez scrapowania). Zostają produkty sprzedawane w Polsce (albo z prefiksem 590) z nazwą i wartością energetyczną.
+
+- Automatycznie: GitHub Actions → **Open Food Facts pack** — 3. dnia każdego miesiąca buduje bazę, robi commit, a Netlify publikuje nową wersję.
+- Ręcznie (np. pierwszy raz): GitHub → zakładka **Actions** → **Open Food Facts pack** → **Run workflow**.
+- Lokalnie: `node scripts/build-off-pack.mts` (Node 22.18+).
+
+Dane: © współtwórcy Open Food Facts, licencja Open Database License — podpis jest w Ustawieniach. Wartości wpisują użytkownicy OFF, więc są oznaczone jako „Open Food Facts” / „Niezweryfikowane”, nie jako zweryfikowane.
 
 ## 2. Uruchomienie deweloperskie
 
@@ -223,8 +234,9 @@ node scripts/fastfood.mjs set kfc-zinger-max patch.json
 | Odczyt AI | `labelAi.test.ts` | mapowanie odpowiedzi modelu, kJ↔kcal, sód→sól, niepewne pola, odrzucanie niemożliwych wartości, zgodność schematu |
 | Open Food Facts, kody | `off.test.ts` | mapowanie, EAN-13/EAN-8/UPC |
 | Ładunek glikemiczny | `glycemic.test.ts`, `repo.test.ts` | wzór, progi porcji i dnia, brak zgadywania IG, migracja bazy, zachowanie IG przy aktualizacjach |
+| Baza offline OFF | `offPack.test.ts` | filtr produktów z Polski, kJ/sód/ml, odrzucanie niemożliwych wartości, UPC→EAN, zgodność z mapowaniem API |
 | Fast food | `fastfood.test.ts` | walidacja, brak zmyślonych wartości, sezonowość |
-| UI (PWA) | `scripts/ui-smoke.cjs` | iPhone SE / 15 / 15 Pro Max (jako aplikacja z ekranu początkowego), iPhone SE 1. gen. i iPhone 15 w Safari, Android Pixel 7 i Galaxy S24 w Chrome; jasny/ciemny, pola bez obwódki wystającej poza ekran po kliknięciu, zamrożone zdjęcie przy odczycie AI, kod kreskowy z odczytu AI, kod ze zdjęcia → formularz, ładunek glikemiczny (porcja i dzień), onboarding → wyszukiwanie → produkt → porcja → bilans, kalendarz, kopiowanie dnia, posiłki, trwałość danych, eksport/przywracanie kopii, skan EAN-13 z kamery, OCR w PWA, odczyt AI (z symulowanym serwerem) → całe opakowanie, offline |
+| UI (PWA) | `scripts/ui-smoke.cjs` | iPhone SE / 15 / 15 Pro Max (jako aplikacja z ekranu początkowego), iPhone SE 1. gen. i iPhone 15 w Safari, Android Pixel 7 i Galaxy S24 w Chrome; jasny/ciemny, pola bez obwódki wystającej poza ekran po kliknięciu, zamrożone zdjęcie przy odczycie AI, kod kreskowy z odczytu AI, kod ze zdjęcia → formularz, ładunek glikemiczny (porcja i dzień), Skan: kod przed kamerą → produkt z bazy offline od razu, pobranie bazy w Ustawieniach, onboarding → wyszukiwanie → produkt → porcja → bilans, kalendarz, kopiowanie dnia, posiłki, trwałość danych, eksport/przywracanie kopii, skan EAN-13 z kamery, OCR w PWA, odczyt AI (z symulowanym serwerem) → całe opakowanie, offline |
 
 **Czego nie dało się przetestować w środowisku budowy (zrób to na telefonie):** zapytania do Open Food Facts na żywo (sieć zablokowana; mapowanie odpowiedzi jest przetestowane jednostkowo), zachowanie w prawdziwym Safari na iOS i w Chrome na Androidzie (testy UI działały w Chromium z rozmiarami, user-agentem i dotykiem tych telefonów, ale nie na silniku WebKit), aparat iPhone'a przy „Zdjęcie kodu” (test używał pliku), kompilacja natywnego modułu Swift, **funkcja odczytu AI z prawdziwym kluczem** (Gemini i Claude sprawdzone na symulowanych API — format zapytania i odpowiedzi; prawdziwy odczyt i czas odpowiedzi na Netlify wymagają Twojego klucza).
 

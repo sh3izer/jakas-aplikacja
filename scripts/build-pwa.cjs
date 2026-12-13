@@ -74,7 +74,7 @@ const files = [];
     else files.push(path.relative(dist, p).split(path.sep).join('/'));
   }
 })(dist);
-const shell = files.filter((f) => !/^(ocr|zxing)\//.test(f) && !f.endsWith('.map') && f !== 'sw.js' && f !== 'metadata.json');
+const shell = files.filter((f) => !/^(ocr|zxing|off)\//.test(f) && !f.endsWith('.map') && f !== 'sw.js' && f !== 'metadata.json');
 const hash = crypto.createHash('sha256');
 for (const f of shell) hash.update(f).update(fs.readFileSync(path.join(dist, f)));
 const version = hash.digest('hex').slice(0, 12);

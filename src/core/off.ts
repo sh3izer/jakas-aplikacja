@@ -76,9 +76,10 @@ export function mapOffProduct(p: OffProduct, now = Date.now()): Product | null {
   const servings: Serving[] = [];
   // OFF "serving" suggestions (e.g. „2 kromki”, often in g for a ml product) are
   // not offered — only the whole package and the user's own portions.
-  const pkg = p.quantity ? /(\d+(?:[.,]\d+)?)\s*(g|ml)\b/i.exec(p.quantity) : null;
+  const pkg = p.quantity ? /(\d+(?:[.,]\d+)?)\s*(kg|g|ml|cl|l)\b/i.exec(p.quantity) : null;
   if (pkg) {
-    const size = Number(pkg[1].replace(',', '.'));
+    const factor: Record<string, number> = { kg: 1000, g: 1, ml: 1, cl: 10, l: 1000 };
+    const size = Math.round(Number(pkg[1].replace(',', '.')) * factor[pkg[2].toLowerCase()]);
     if (size > 0 && size <= 5000) servings.push({ label: `opakowanie (${p.quantity!.trim()})`, size });
   }
   const hasCore = [nutrients.kcal, nutrients.protein, nutrients.carbs, nutrients.fat].every(isFiniteNumber);

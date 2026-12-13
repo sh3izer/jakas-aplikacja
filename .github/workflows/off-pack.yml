@@ -1,0 +1,31 @@
+# Monthly: rebuilds the offline pack of Polish products (public/off) from the
+# official Open Food Facts data export and commits it; Netlify then deploys it.
+# Data: © Open Food Facts contributors, Open Database License (ODbL).
+# Run by hand: Actions → "Open Food Facts pack" → Run workflow.
+name: Open Food Facts pack
+on:
+  schedule:
+    - cron: '23 4 3 * *'
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency:
+  group: off-pack
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: node scripts/build-off-pack.mts
+      - name: Commit
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add public/off
+          if git diff --cached --quiet; then echo "No changes"; exit 0; fi
+          git commit -m "Update Open Food Facts pack ($(node -p "require('./public/off/meta.json').count") products)"
+          git push

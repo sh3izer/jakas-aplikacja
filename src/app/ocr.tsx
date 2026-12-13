@@ -4,9 +4,9 @@
  *  - AI reading (PWA, when configured in Settings): server function + vision model;
  *  - otherwise on-device OCR (Apple Vision natively, Tesseract in the PWA).
  */
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Image, Linking, Platform, StyleSheet, View } from 'react-native';
-import { CameraView, useCameraPermissions } from 'expo-camera';
+import { CameraView, useCameraPermissions, type BarcodeScanningResult } from 'expo-camera';
 import * as ImagePicker from 'expo-image-picker';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -18,6 +18,8 @@ import { tableFromAi } from '../core/ocr/labelAi';
 import { isOcrAvailable, ocrConfidenceThreshold, recognizeText } from '../../modules/nutrition-ocr';
 import { aiScanEnabledOnServer, aiScanSupported, scanLabelWithAi } from '../services/labelScan';
 import { getRepo } from '../services/database';
+import { findByBarcode } from '../services/productLookup';
+import { isValidBarcode, normalizeBarcode } from '../core/off';
 import { setPendingOcr } from '../state/handoff';
 import { useSettings } from '../state/settings';
 import { radius, space, useTheme } from '../theme';
@@ -33,6 +35,29 @@ export default function Ocr() {
   const [torch, setTorch] = useState(false);
   // Zrobione zdjęcie zostaje na ekranie (zamrożony kadr) — nie trzeba dalej celować w tabelę.
   const [shot, setShot] = useState<string | null>(null);
+  // Barcode seen live by the camera: a known product opens at once; an unknown
+  // code is kept and attached to the product read from the table photo.
+  const [live, setLive] = useState<{ code: string; state: 'looking' | 'missing'; name?: string } | null>(null);
+  const handled = useRef<string | null>(null);
+  const onBarcode = useCallback((r: BarcodeScanningResult) => {
+    const code = normalizeBarcode(r.data);
+    if (!isValidBarcode(code) || handled.current === code) return;
+    handled.current = code;
+    setLive({ code, state: 'looking' });
+    findByBarcode(code)
+      .catch(() => findByBarcode(code, { online: false })) // offline: phone + offline pack only
+      .then(({ product }) => {
+        if (handled.current !== code) return;
+        if (product && product.nutrients.kcal != null) {
+          tap('success');
+          router.replace({ pathname: '/portion', params: { productId: product.id, mode: params.mode ?? 'day' } });
+        } else {
+          tap('light');
+          setLive({ code, state: 'missing', name: product?.name });
+        }
+      })
+      .catch(() => setLive({ code, state: 'missing' }));
+  }, [params.mode]);
   const camera = useRef<CameraView>(null);
 
   const manual = () => router.replace({ pathname: '/product-form', params: { barcode: params.barcode ?? '', mode: params.mode ?? 'day', name: params.name ?? '' } });
@@ -51,7 +76,7 @@ export default function Ocr() {
 
   const finish = async (table: ParsedTable) => {
     // Code on the photo of a product already saved on this phone → open it directly.
-    if (!params.barcode && table.barcode) {
+    if (!params.barcode && !live && table.barcode) {
       const known = await (await getRepo()).getProductByBarcode(table.barcode);
       if (known && known.nutrients.kcal != null) {
         tap('success');
@@ -62,9 +87,10 @@ export default function Ocr() {
     const found = NUTRIENT_KEYS.filter((k) => table.fields[k].value != null || table.fields[k].status === 'review').length;
     if (found < 2) throw new Error('Nie rozpoznano tabeli wartości odżywczych. Spróbuj ponownie — tabela powinna wypełniać większość kadru.');
     tap('success');
-    const barcode = params.barcode || table.barcode || '';
-    setPendingOcr({ table, barcode: barcode || undefined, barcodeFromPhoto: !params.barcode && !!table.barcode });
-    router.replace({ pathname: '/product-form', params: { ocr: '1', mode: params.mode ?? 'day', barcode, name: params.name ?? table.productName ?? '' } });
+    const liveCode = live?.state === 'missing' ? live.code : '';
+    const barcode = params.barcode || liveCode || table.barcode || '';
+    setPendingOcr({ table, barcode: barcode || undefined, barcodeFromPhoto: !params.barcode && !liveCode && !!table.barcode });
+    router.replace({ pathname: '/product-form', params: { ocr: '1', mode: params.mode ?? 'day', barcode, name: params.name || live?.name || table.productName || '' } });
   };
 
   const processLocal = async (uri: string) => {
@@ -161,7 +187,14 @@ export default function Ocr() {
 
   return (
     <View style={{ flex: 1, backgroundColor: '#000' }}>
-      <CameraView ref={camera} style={StyleSheet.absoluteFill} facing="back" enableTorch={torch && !shot} />
+      <CameraView
+        ref={camera}
+        style={StyleSheet.absoluteFill}
+        facing="back"
+        enableTorch={torch && !shot}
+        barcodeScannerSettings={{ barcodeTypes: ['ean13', 'ean8', 'upc_a', 'upc_e'] }}
+        onBarcodeScanned={!shot && !params.barcode && live?.state !== 'looking' ? onBarcode : undefined}
+      />
       {shot ? <Image testID="frozen-shot" source={{ uri: shot }} style={[StyleSheet.absoluteFill, { backgroundColor: '#000' }]} resizeMode="contain" accessibilityLabel="Zrobione zdjęcie" /> : null}
       <View style={[styles.top, { paddingTop: insets.top + space(2) }]}>
         <IconButton icon="close" label="Zamknij" onPress={() => router.back()} bg="rgba(0,0,0,0.45)" color="#fff" />
@@ -170,8 +203,18 @@ export default function Ocr() {
       {shot ? null : <View style={styles.guideWrap} pointerEvents="box-none">
         <View style={styles.guide} />
         <T v="label" color="#fff" style={{ marginTop: space(4), textAlign: 'center', paddingHorizontal: space(8) }}>
-          Zrób zdjęcie tabeli wartości (jeśli się zmieści, razem z kodem kreskowym). Potem możesz już opuścić telefon.
+          {live?.state === 'missing'
+            ? 'Teraz zrób zdjęcie tabeli wartości — zapamiętam produkt z tym kodem.'
+            : 'Pokaż kod kreskowy — znany produkt otworzy się sam. Albo zrób zdjęcie tabeli wartości.'}
         </T>
+        {live ? (
+          <View testID="live-code" style={[styles.mode, { backgroundColor: 'rgba(255,255,255,0.94)' }]}>
+            {live.state === 'looking' ? <ActivityIndicator size="small" /> : <Ionicons name="barcode-outline" size={16} color="#111" />}
+            <T v="caption" color="#111" style={{ marginLeft: 6, flexShrink: 1 }}>
+              {live.state === 'looking' ? `Kod ${live.code} — szukam…` : `Kod ${live.code}${live.name ? ` (${live.name})` : ''}: brak wartości w bazie`}
+            </T>
+          </View>
+        ) : null}
         {Platform.OS === 'web' ? (
           <View style={styles.mode}>
             <Ionicons name={useAi ? 'sparkles' : 'warning-outline'} size={14} color="#fff" />

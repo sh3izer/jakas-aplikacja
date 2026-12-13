@@ -17,10 +17,10 @@ import { alert } from '../components/actions';
 import { Button, IconButton, Press, T, tap } from '../components/ui';
 import { isValidBarcode, normalizeBarcode } from '../core/off';
 import type { Product } from '../core/types';
-import { getRepo } from '../services/database';
-import { fetchByBarcode, OffError } from '../services/openFoodFacts';
+import { OffError } from '../services/openFoodFacts';
+import { findByBarcode } from '../services/productLookup';
 import { aiScanEnabledOnServer, aiScanSupported, scanLabelWithAi } from '../services/labelScan';
-import { rememberProduct, setPickedBarcode } from '../state/handoff';
+import { setPickedBarcode } from '../state/handoff';
 import { useSettings } from '../state/settings';
 import { radius, space, useTheme } from '../theme';
 
@@ -67,15 +67,7 @@ export default function Scan() {
     }
     setState({ kind: 'looking', code });
     try {
-      const repo = await getRepo();
-      let p = await repo.getProductByBarcode(code);
-      if (!p) {
-        p = await fetchByBarcode(code);
-        if (p) {
-          rememberProduct(p);
-          await repo.upsertProduct(p); // cache for offline use
-        }
-      }
+      const { product: p } = await findByBarcode(code);
       if (!p) return setState({ kind: 'not_found', code });
       if (p.nutrients.kcal == null) return setState({ kind: 'no_data', code, product: p });
       router.replace({ pathname: '/portion', params: { productId: p.id, mode: m } });

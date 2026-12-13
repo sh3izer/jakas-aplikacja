@@ -10,6 +10,8 @@ import { alert, confirm } from '../components/actions';
 import { Button, Chip, Divider, Field, Notice, Press, SectionTitle, SheetHeader, T, tap } from '../components/ui';
 import { aiScanEnabledOnServer, aiScanProvider, aiScanSupported } from '../services/labelScan';
 import { flushDatabase, getRepo } from '../services/database';
+import { downloadPack, offPackSupported, packInfo } from '../services/offPack';
+import type { PackMeta } from '../core/offPack';
 import { catalogUrl, checkFastFoodUpdates } from '../services/fastFoodUpdates';
 import { backupSupported, pickBackupFile, reloadApp, saveBackupFile } from '../services/backupFile';
 import { todayKey } from '../core/dates';
@@ -27,6 +29,28 @@ export default function SettingsScreen() {
   const [ffInfo, setFfInfo] = useState<{ version: number | null; date: string | null }>({ version: null, date: null });
   const [checking, setChecking] = useState(false);
   const [aiServer, setAiServer] = useState<boolean | null>(null);
+  const [pack, setPack] = useState<{ meta: PackMeta | null; cached: number } | null>(null);
+  const [packProgress, setPackProgress] = useState<number | null>(null);
+  useEffect(() => {
+    if (!offPackSupported) return;
+    let alive = true;
+    packInfo().then((i) => alive && setPack(i)).catch(() => alive && setPack({ meta: null, cached: 0 }));
+    return () => {
+      alive = false;
+    };
+  }, []);
+  const getPack = async () => {
+    setPackProgress(0);
+    try {
+      await downloadPack((done, total) => setPackProgress(done / total));
+      setPack(await packInfo());
+      tap('success');
+    } catch (e) {
+      alert('Baza offline', e instanceof Error ? e.message : 'Nie udało się pobrać bazy.');
+    } finally {
+      setPackProgress(null);
+    }
+  };
   const [aiCode, setAiCode] = useState(settings.aiScanCode);
 
   useEffect(() => {
@@ -229,6 +253,40 @@ export default function SettingsScreen() {
                 <Button style={{ flex: 1 }} title="Eksportuj" icon="share-outline" kind="secondary" onPress={exportBackup} />
                 <Button style={{ flex: 1 }} title="Przywróć" icon="download-outline" kind="secondary" onPress={importBackup} />
               </View>
+            </View>
+          </>
+        ) : null}
+
+        {offPackSupported ? (
+          <>
+            <SectionTitle>Baza produktów (kody kreskowe)</SectionTitle>
+            <View style={[styles.card, { backgroundColor: t.surface, borderColor: t.border }]}>
+              <T v="label" testID="pack-status">
+                {pack == null ? 'Sprawdzam…' : pack.meta
+                  ? `${pack.meta.count.toLocaleString('pl-PL')} produktów · ${pack.meta.updatedAt.slice(0, 10)}`
+                  : 'Baza jeszcze nie została zbudowana na serwerze'}
+              </T>
+              {pack?.meta ? (
+                <T v="caption" style={{ marginTop: 6, lineHeight: 18 }}>
+                  {pack.cached >= pack.meta.shards
+                    ? 'Pobrana na telefon — kody działają bez internetu.'
+                    : 'Kody są wyszukiwane w tej bazie (małe części pobierane w razie potrzeby). Pobierz całość, żeby skanowanie działało też bez internetu.'}
+                  {' '}Produkty sprzedawane w Polsce z Open Food Facts, aktualizowane co miesiąc.
+                </T>
+              ) : null}
+              {pack?.meta && pack.cached < pack.meta.shards ? (
+                <Button
+                  testID="pack-download"
+                  title={packProgress != null ? `Pobieram… ${Math.round(packProgress * 100)}%` : 'Pobierz na telefon (offline)'}
+                  kind="secondary"
+                  loading={packProgress != null}
+                  onPress={getPack}
+                  style={{ marginTop: space(4) }}
+                />
+              ) : null}
+              <T v="caption" color={t.textFaint} style={{ marginTop: space(3), lineHeight: 16 }}>
+                Dane: © współtwórcy Open Food Facts, licencja ODbL. Wartości wpisują użytkownicy — przy wątpliwościach porównaj z etykietą.
+              </T>
             </View>
           </>
         ) : null}

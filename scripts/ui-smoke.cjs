@@ -222,6 +222,35 @@ function assert(cond, msg) {
     }
     await ctx.close();
   }
+  // Skan with a barcode in front of the camera: a product from the offline
+  // Open Food Facts pack opens straight away (only when the build has a pack).
+  const packMeta = await fetch(`${base}/off/meta.json`).then((r) => r.json()).catch(() => null);
+  if (fakeCamera && packMeta?.version) {
+    const ctx = await browser.newContext({ ...descriptor('iPhone 15'), permissions: ['camera'] });
+    const page = await ctx.newPage();
+    try {
+      await page.goto(base);
+      await page.getByTestId('goal-kcal').waitFor({ timeout: 20000 });
+      await page.getByTestId('onboarding-save').click();
+      await page.getByTestId('scan-button').click();
+      await page.getByTestId('amount-input').waitFor({ timeout: 20000 });
+      await page.waitForTimeout(300);
+      await page.screenshot({ path: `${outDir}/skan-barcode-pack.png` });
+      const name = process.env.SMOKE_PACK_PRODUCT || 'Sok jabłkowy';
+      assert(await page.locator(`text="${name}" >> visible=true`).count() > 0, `barcode opened "${name}" from the pack`);
+      await page.goto(base);
+      await page.getByLabel('Ustawienia').click();
+      await page.getByTestId('pack-status').filter({ hasText: 'produktów' }).waitFor({ timeout: 10000 });
+      await page.getByTestId('pack-download').click();
+      await page.getByText(/^Pobrana na telefon/).waitFor({ timeout: 30000 });
+      await page.screenshot({ path: `${outDir}/pack-settings.png`, fullPage: true });
+      console.log(`✓ skan-barcode → produkt z bazy offline (${packMeta.count} produktów)`);
+    } catch (e) {
+      failures++;
+      await page.screenshot({ path: `${outDir}/pack-failure.png` }).catch(() => {});
+      console.error(`✗ skan-barcode-pack: ${e.message}`);
+    }
+  }
   await browser.close();
 
   // OCR inside the PWA: the fake camera shows a nutrition table.
