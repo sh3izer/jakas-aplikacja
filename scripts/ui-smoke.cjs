@@ -251,7 +251,7 @@ function assert(cond, msg) {
       await p2.getByPlaceholder('KES_ACCESS_CODE').fill('kod123');
       await p2.getByLabel('Zapisz', { exact: true }).click();
       await p2.getByTestId('dialog').getByLabel('OK', { exact: true }).click();
-      await p2.getByText('Włączony', { exact: true }).waitFor();
+      await p2.getByText(/^Włączony/).waitFor();
       await p2.getByLabel('Zamknij').first().click();
       await p2.getByTestId('add-button').click();
       await p2.getByText('Tabela (OCR)').click();

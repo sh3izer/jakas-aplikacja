@@ -5,6 +5,7 @@
 import type { AiLabel } from '../core/ocr/labelAi';
 
 export const aiScanSupported = false;
+export const aiScanProvider = (): string | null => null;
 
 export async function aiScanEnabledOnServer(_force = false): Promise<boolean> {
   return false;

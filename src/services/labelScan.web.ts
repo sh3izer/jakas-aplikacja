@@ -10,12 +10,21 @@ export const aiScanSupported = true;
 const ENDPOINT = '/.netlify/functions/scan-label';
 
 let statusPromise: Promise<boolean> | null = null;
+let provider: string | null = null;
+
+/** Which AI provider the server uses ("gemini" / "anthropic"), once known. */
+export const aiScanProvider = () => provider;
 
 /** Whether the server has an API key and access code configured (cached per session). */
 export function aiScanEnabledOnServer(force = false): Promise<boolean> {
   if (!statusPromise || force) {
     statusPromise = fetch(ENDPOINT, { method: 'GET', cache: 'no-store' })
-      .then(async (r) => (r.ok ? !!(await r.json()).enabled : false))
+      .then(async (r) => {
+        if (!r.ok) return false;
+        const body = await r.json();
+        provider = typeof body.provider === 'string' ? body.provider : null;
+        return !!body.enabled;
+      })
       .catch(() => {
         statusPromise = null; // offline: ask again next time
         return false;

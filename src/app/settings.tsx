@@ -8,7 +8,7 @@ import { GoalsForm, draftToGoals, goalsToDraft } from '../components/GoalsForm';
 import { MACRO_LABELS } from '../components/Summary';
 import { alert, confirm } from '../components/actions';
 import { Button, Chip, Divider, Field, Notice, Press, SectionTitle, SheetHeader, T, tap } from '../components/ui';
-import { aiScanEnabledOnServer, aiScanSupported } from '../services/labelScan';
+import { aiScanEnabledOnServer, aiScanProvider, aiScanSupported } from '../services/labelScan';
 import { flushDatabase, getRepo } from '../services/database';
 import { catalogUrl, checkFastFoodUpdates } from '../services/fastFoodUpdates';
 import { backupSupported, pickBackupFile, reloadApp, saveBackupFile } from '../services/backupFile';
@@ -191,7 +191,7 @@ export default function SettingsScreen() {
                 <T v="label" style={{ marginLeft: 6, flex: 1 }}>
                   {aiServer == null ? 'Sprawdzam serwer…'
                     : !aiServer ? 'Serwer nie ma skonfigurowanego klucza AI'
-                    : settings.aiScanCode ? 'Włączony' : 'Serwer gotowy — wpisz kod dostępu'}
+                    : settings.aiScanCode ? `Włączony${aiScanProvider() ? ` · ${aiScanProvider() === 'gemini' ? 'Google Gemini' : 'Anthropic Claude'}` : ''}` : 'Serwer gotowy — wpisz kod dostępu'}
                 </T>
               </View>
               <T v="caption" style={{ marginTop: 6, lineHeight: 18 }}>
