@@ -681,16 +681,6 @@
    "usda": "Beans, white, mature seeds, raw"
   },
   {
-   "id": "groch",
-   "name": "Groch łuskany (suchy)",
-   "aliases": [],
-   "usda": "Peas, split, mature seeds",
-   "match": [
-    "Peas, split",
-    "raw"
-   ]
-  },
-  {
    "id": "jajko",
    "name": "Jajko kurze",
    "aliases": [
