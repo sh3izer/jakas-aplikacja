@@ -120,10 +120,10 @@ export function Card({ children, style }: { children: React.ReactNode; style?: S
   return <View style={[styles.card, { backgroundColor: t.surface, borderColor: t.border }, style]}>{children}</View>;
 }
 
-export function Chip({ label, active, onPress, icon }: { label: string; active?: boolean; onPress: () => void; icon?: IconName }) {
+export function Chip({ label, active, onPress, icon, testID }: { label: string; active?: boolean; onPress: () => void; icon?: IconName; testID?: string }) {
   const t = useTheme();
   return (
-    <Press onPress={onPress} style={[styles.chip, { backgroundColor: active ? t.text : t.surfaceAlt }]} accessibilityLabel={label}>
+    <Press testID={testID} onPress={onPress} style={[styles.chip, { backgroundColor: active ? t.text : t.surfaceAlt }]} accessibilityLabel={label}>
       {icon ? <Ionicons name={icon} size={15} color={active ? t.bg : t.text} style={{ marginRight: 6 }} /> : null}
       <T v="label" color={active ? t.bg : t.text}>{label}</T>
     </Press>

@@ -25,6 +25,7 @@ Jeden kod źródłowy (React Native + TypeScript) działa w dwóch formach:
 - **Własne produkty i posiłki** (zestawy produktów dodawane jednym dotknięciem).
 - **Cele**: kcal, białko, węglowodany, tłuszcze, opcjonalnie błonnik — ustawiane przy pierwszym uruchomieniu, edytowalne w ustawieniach. Bez wieku, wagi, płci, BMI.
 - **Ładunek glikemiczny** (opcja w Ustawieniach → Insulinooporność, domyślnie wyłączona): ŁG = IG × węglowodany w porcji ÷ 100, z oceną porcji (≤ 10 niski, 11–19 średni, ≥ 20 wysoki) i sumą dnia (< 80 niski, 80–120 średni, > 120 wysoki). IG wpisujesz przy produkcie (np. z tabel IG) — aplikacja go nie zgaduje; produkty bez IG są pokazane jako „bez IG”, a suma dnia jest wtedy oznaczona „≥”.
+- **Przypomnienia** (zakładka na górze ekranu głównego): suplementy, trening itp. — codziennie, w wybrane dni tygodnia albo jednorazowo (np. jutro 7:00), z listą „Dziś” do odhaczania (odhaczone przed czasem nie wysyła powiadomienia). Opcjonalnie powiadomienie wieczorem, gdy białko lub kalorie są poniżej celu. Powiadomienia przychodzą także przy zamkniętej aplikacji (Web Push z Twojej funkcji Netlify, szczegóły niżej).
 - **Personalizacja**: tryb jasny/ciemny/systemowy, kolory pasków, kolejność i widoczność sekcji ekranu głównego, wibracje.
 - **Kopia zapasowa** (PWA): eksport/import wszystkich danych do pliku.
 - **Offline**: produkty, historia, baza fast food i OCR działają bez internetu (internet potrzebny tylko do Open Food Facts).
@@ -86,6 +87,15 @@ Pliki `public/off/` (meta.json + 100 części według dwóch ostatnich cyfr kodu
 - Lokalnie: `node scripts/build-off-pack.mts` (Node 22.18+).
 
 Dane: © współtwórcy Open Food Facts, licencja Open Database License — podpis jest w Ustawieniach. Wartości wpisują użytkownicy OFF, więc są oznaczone jako „Open Food Facts” / „Niezweryfikowane”, nie jako zweryfikowane.
+
+### Powiadomienia (przypomnienia)
+
+Działają bez dodatkowej konfiguracji poza `KES_ACCESS_CODE` (ten sam kod co do odczytu AI):
+
+- `netlify/functions/reminders.mts` — aplikacja zapisuje tu listę przypomnień telefonu (Netlify Blobs, magazyn `kes-reminders`). Klucze push (VAPID) tworzą się same przy pierwszym użyciu i są tam przechowywane; można je też podać w zmiennych `VAPID_PUBLIC_KEY` / `VAPID_PRIVATE_KEY`.
+- `netlify/functions/reminders-cron.mts` — funkcja harmonogramu (co minutę) wysyła przypomnienia, których czas właśnie minął (opóźnienie do ~1 min; po przerwie w działaniu do 20 min).
+- iPhone: powiadomienia działają tylko w aplikacji **dodanej do ekranu początkowego** (iOS 16.4+), włączane przyciskiem w zakładce Przypomnienia. Dźwięk i wibrację ustawia system (Ustawienia → Powiadomienia → Kęs) — aplikacja internetowa nie może ustawić długości wibracji (na Androidzie wysyła własny wzór).
+- Na serwerze są tylko: subskrypcja powiadomień telefonu, nazwy/godziny przypomnień, cele kcal/białka i dzisiejsze sumy kcal/białka (dla alertów „poniżej celu”). Dziennik i produkty zostają w telefonie.
 
 ## 2. Uruchomienie deweloperskie
 
@@ -236,15 +246,16 @@ node scripts/fastfood.mjs set kfc-zinger-max patch.json
 | Open Food Facts, kody | `off.test.ts` | mapowanie, EAN-13/EAN-8/UPC |
 | Ładunek glikemiczny | `glycemic.test.ts`, `repo.test.ts` | wzór, progi porcji i dnia, brak zgadywania IG, migracja bazy, zachowanie IG przy aktualizacjach |
 | Baza offline OFF | `offPack.test.ts` | filtr produktów z Polski, kJ/sód/ml, odrzucanie niemożliwych wartości, UPC→EAN, zgodność z mapowaniem API |
+| Przypomnienia | `reminders.test.ts`, `reminderServer.test.ts` | godziny i strefa czasowa (zmiana czasu), codziennie / dni tygodnia / jednorazowo, odhaczone, alerty celu, nadrabianie i brak duplikatów, kod dostępu, walidacja danych z telefonu, szyfrowanie wiadomości push (RFC 8291) i podpis VAPID |
 | Fast food | `fastfood.test.ts` | walidacja, brak zmyślonych wartości, sezonowość |
-| UI (PWA) | `scripts/ui-smoke.cjs` | iPhone SE / 15 / 15 Pro Max (jako aplikacja z ekranu początkowego), iPhone SE 1. gen. i iPhone 15 w Safari, Android Pixel 7 i Galaxy S24 w Chrome; jasny/ciemny, pola bez obwódki wystającej poza ekran po kliknięciu, zamrożone zdjęcie przy odczycie AI, kod kreskowy z odczytu AI, kod ze zdjęcia → formularz, ładunek glikemiczny (porcja i dzień), Skan: kod przed kamerą → produkt z bazy offline od razu, pobranie bazy w Ustawieniach, onboarding → wyszukiwanie → produkt → porcja → bilans, kalendarz, kopiowanie dnia, posiłki, trwałość danych, eksport/przywracanie kopii, skan EAN-13 z kamery, OCR w PWA, odczyt AI (z symulowanym serwerem) → całe opakowanie, offline |
+| UI (PWA) | `scripts/ui-smoke.cjs` | iPhone SE / 15 / 15 Pro Max (jako aplikacja z ekranu początkowego), iPhone SE 1. gen. i iPhone 15 w Safari, Android Pixel 7 i Galaxy S24 w Chrome; jasny/ciemny, pola bez obwódki wystającej poza ekran po kliknięciu, zamrożone zdjęcie przy odczycie AI, kod kreskowy z odczytu AI, kod ze zdjęcia → formularz, ładunek glikemiczny (porcja i dzień), Skan: kod przed kamerą → produkt z bazy offline od razu, pobranie bazy w Ustawieniach, onboarding → wyszukiwanie → produkt → porcja → bilans, kalendarz, kopiowanie dnia, posiłki, trwałość danych, eksport/przywracanie kopii, skan EAN-13 z kamery, OCR w PWA, odczyt AI (z symulowanym serwerem) → całe opakowanie, zakładka Przypomnienia (włączenie powiadomień, 3 rodzaje przypomnień, alert białka, odhaczanie, synchronizacja, trwałość, otwarcie z powiadomienia), offline |
 
-**Czego nie dało się przetestować w środowisku budowy (zrób to na telefonie):** zapytania do Open Food Facts na żywo (sieć zablokowana; mapowanie odpowiedzi jest przetestowane jednostkowo), zachowanie w prawdziwym Safari na iOS i w Chrome na Androidzie (testy UI działały w Chromium z rozmiarami, user-agentem i dotykiem tych telefonów, ale nie na silniku WebKit), aparat iPhone'a przy „Zdjęcie kodu” (test używał pliku), kompilacja natywnego modułu Swift, **funkcja odczytu AI z prawdziwym kluczem** (Gemini i Claude sprawdzone na symulowanych API — format zapytania i odpowiedzi; prawdziwy odczyt i czas odpowiedzi na Netlify wymagają Twojego klucza).
+**Czego nie dało się przetestować w środowisku budowy (zrób to na telefonie):** zapytania do Open Food Facts na żywo (sieć zablokowana; mapowanie odpowiedzi jest przetestowane jednostkowo), zachowanie w prawdziwym Safari na iOS i w Chrome na Androidzie (testy UI działały w Chromium z rozmiarami, user-agentem i dotykiem tych telefonów, ale nie na silniku WebKit), aparat iPhone'a przy „Zdjęcie kodu” (test używał pliku), kompilacja natywnego modułu Swift, **funkcja odczytu AI z prawdziwym kluczem** (Gemini i Claude sprawdzone na symulowanych API — format zapytania i odpowiedzi; prawdziwy odczyt i czas odpowiedzi na Netlify wymagają Twojego klucza), **dostarczenie powiadomień na iPhone'a** (serwer Apple niedostępny z tego środowiska; funkcje sprawdzone na lokalnym serwerze Netlify Blobs, a szyfrowanie wiadomości — testem).
 
 ---
 
 ## 7. Prywatność
 
-Brak reklam, analityki i trackerów. Dane (historia, produkty, cele) są tylko na urządzeniu. Do internetu trafiają wyłącznie zapytania o produkty do Open Food Facts (wpisana nazwa lub kod kreskowy). Zdjęcia tabel są analizowane lokalnie, a po włączeniu odczytu AI — wysyłane jednorazowo przez Twoją funkcję Netlify do wybranego dostawcy AI — Google Gemini lub Anthropic (bez zapisywania w aplikacji ani na serwerze; w darmowym planie Gemini Google może używać przesłanych treści do ulepszania usług). Silniki OCR i skanera są serwowane z własnej domeny aplikacji (bez CDN).
+Brak reklam, analityki i trackerów. Dane (historia, produkty, cele) są tylko na urządzeniu — wyjątek: po włączeniu powiadomień Twoja funkcja Netlify przechowuje przypomnienia, cele kcal/białka i dzisiejsze sumy kcal/białka (patrz „Powiadomienia”). Do internetu trafiają wyłącznie zapytania o produkty do Open Food Facts (wpisana nazwa lub kod kreskowy). Zdjęcia tabel są analizowane lokalnie, a po włączeniu odczytu AI — wysyłane jednorazowo przez Twoją funkcję Netlify do wybranego dostawcy AI — Google Gemini lub Anthropic (bez zapisywania w aplikacji ani na serwerze; w darmowym planie Gemini Google może używać przesłanych treści do ulepszania usług). Silniki OCR i skanera są serwowane z własnej domeny aplikacji (bez CDN).
 
 Dane produktów z Open Food Facts są dostępne na licencji ODbL.

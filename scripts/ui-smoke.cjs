@@ -6,7 +6,8 @@
  *   node scripts/make-fake-camera.cjs src/__tests__/fixtures/pl-100g-porcja.png table.mjpeg
  *   node scripts/ui-smoke.cjs http://localhost:8099 ./screenshots barcode.mjpeg table.mjpeg
  * Walks through: onboarding -> search -> custom product -> portion (150 g)
- * -> home totals -> calendar -> dark mode. Fails on any assertion/console error.
+ * -> home totals -> calendar -> dark mode, scanning, reminders. Fails on any
+ * assertion/console error.
  */
 const { chromium, devices: pwDevices } = require('playwright');
 const fs = require('node:fs');
@@ -236,7 +237,9 @@ function assert(cond, msg) {
       await page.getByTestId('amount-input').waitFor({ timeout: 20000 });
       await page.waitForTimeout(300);
       await page.screenshot({ path: `${outDir}/skan-barcode-pack.png` });
-      const name = process.env.SMOKE_PACK_PRODUCT || 'Sok jabłkowy';
+      // the name the pack itself has for the code on the fake camera
+      const shard = await fetch(`${base}/off/57.json`).then((r) => r.json()).catch(() => ({}));
+      const name = process.env.SMOKE_PACK_PRODUCT || shard['5901234123457']?.[0] || 'Sok jabłkowy';
       assert(await page.locator(`text="${name}" >> visible=true`).count() > 0, `barcode opened "${name}" from the pack`);
       await page.goto(base);
       await page.getByLabel('Ustawienia').click();
@@ -398,6 +401,82 @@ function assert(cond, msg) {
       failures++;
       await p4.screenshot({ path: `${outDir}/gl-failure.png` }).catch(() => {});
       console.error(`✗ barcode-photo + glycemic-load: ${e.message}`);
+    }
+
+    // Reminders tab: notifications on (push service + server mocked), a daily,
+    // a one-time and a weekday reminder, goal alert, tick-off, reload, deep link.
+    const ctx5 = await b.newContext({ ...descriptor('iPhone 15') });
+    await ctx5.addInitScript(() => {
+      Object.defineProperty(navigator, 'standalone', { get: () => true }); // opened from the Home Screen
+      let perm = 'default';
+      Object.defineProperty(Notification, 'permission', { get: () => perm });
+      Notification.requestPermission = async () => (perm = 'granted');
+      let sub = null;
+      PushManager.prototype.subscribe = async function (o) {
+        sub = { endpoint: 'https://web.push.apple.com/QGx-fake', options: { applicationServerKey: o.applicationServerKey.buffer }, toJSON: () => ({ endpoint: 'https://web.push.apple.com/QGx-fake', keys: { p256dh: 'BNcRdreALRFXTkOOUHK1EtK2wtaz5Ry4YfYCA_0QTpQtUbVlUls0VJXg7A8u-Ts1XbjhazAkj7I99e8QcYP7DkM', auth: 'tBHItJI5svbpez7KI4CCXg' } }), unsubscribe: async () => ((sub = null), true) };
+        return sub;
+      };
+      PushManager.prototype.getSubscription = async () => sub;
+    });
+    const server = { calls: [], state: null };
+    await ctx5.route('**/.netlify/functions/reminders', async (route) => {
+      if (route.request().method() === 'GET') return route.fulfill({ status: 200, contentType: 'application/json', body: '{"enabled":true}' });
+      const body = JSON.parse(route.request().postData() || '{}');
+      server.calls.push(body.action);
+      if (body.state) server.state = body.state;
+      const res = body.code !== 'tajne' ? { status: 401, body: { error: 'Nieprawidłowy kod dostępu' } }
+        : body.action === 'key' ? { status: 200, body: { publicKey: 'BNcRdreALRFXTkOOUHK1EtK2wtaz5Ry4YfYCA_0QTpQtUbVlUls0VJXg7A8u-Ts1XbjhazAkj7I99e8QcYP7DkM' } }
+        : { status: 200, body: { ok: true } };
+      await route.fulfill({ status: res.status, contentType: 'application/json', body: JSON.stringify(res.body) });
+    });
+    const p5 = await ctx5.newPage();
+    try {
+      await p5.goto(base);
+      await p5.getByTestId('goal-kcal').waitFor({ timeout: 20000 });
+      await p5.getByTestId('onboarding-save').click();
+      await p5.getByTestId('tab-reminders').click();
+      await p5.getByTestId('push-code').fill('tajne');
+      await p5.getByTestId('push-enable').click();
+      await p5.getByText('Powiadomienia włączone').first().waitFor({ timeout: 15000 });
+      assert(server.calls.join() === 'key,register', `enable = key + register, got ${server.calls}`);
+      const add = async (title, time, setup) => {
+        await p5.getByTestId('new-reminder').click();
+        await p5.getByTestId('reminder-title').fill(title);
+        await p5.locator('[data-testid="reminder-time"] >> visible=true').fill(time);
+        if (setup) await setup();
+        await p5.getByTestId('reminder-save').click();
+        await p5.getByTestId('new-reminder').waitFor();
+      };
+      await add('Kreatyna', '20:00');
+      await add('Trening', '07:00', async () => {
+        await p5.getByTestId('repeat-once').click();
+        await p5.getByTestId('once-tomorrow').click();
+      });
+      await add('Omega-3', '08:30', async () => {
+        await p5.getByTestId('repeat-weekdays').click();
+        const today = new Date().getDay() || 7;
+        for (const d of [1, 3, 5]) if (d !== today) await p5.locator(`[data-testid="day-${d}"] >> visible=true`).click();
+        if (![1, 3, 5].includes(today)) await p5.locator(`[data-testid="day-${today}"] >> visible=true`).click(); // preselected
+      });
+      await p5.getByTestId('goal-alert-protein').click();
+      await p5.locator('[data-testid^="done-"] >> visible=true').first().click();
+      await p5.waitForTimeout(2000); // debounced sync
+      const st = server.state;
+      const desc = st.reminders.map((r) => `${r.title} ${r.time} ${r.repeat.kind}${r.repeat.days ? ':' + r.repeat.days : ''}`).sort().join(' | ');
+      assert(desc === 'Kreatyna 20:00 daily | Omega-3 08:30 weekdays:1,3,5 | Trening 07:00 once', `server got the reminders: ${desc}`);
+      assert(st.goalAlerts.find((g) => g.kind === 'protein').enabled && Object.keys(st.done).length === 1, 'goal alert + done synced');
+      await p5.screenshot({ path: `${outDir}/reminders.png`, fullPage: true });
+      await p5.reload();
+      await p5.getByTestId('tab-reminders').click();
+      await p5.getByText('Omega-3').first().waitFor({ timeout: 10000 });
+      assert(await p5.locator('[data-testid^="reminder-r"] >> visible=true').count() === 3, 'reminders kept after reload');
+      await p5.goto(`${base}/?tab=reminders`);
+      await p5.getByTestId('new-reminder').waitFor({ timeout: 20000 });
+      console.log('✓ reminders (powiadomienia: serwer i push zamockowane)');
+    } catch (e) {
+      failures++;
+      await p5.screenshot({ path: `${outDir}/reminders-failure.png` }).catch(() => {});
+      console.error(`✗ reminders: ${e.message}`);
     }
     await b.close();
   }

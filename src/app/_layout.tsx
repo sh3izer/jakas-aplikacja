@@ -13,6 +13,7 @@ import { checkFastFoodUpdates } from '../services/fastFoodUpdates';
 import { notifyDataChanged } from '../state/store';
 import { DialogHost } from '../components/DialogHost';
 import { initPlatform } from '../services/webInit';
+import { useReminderSync } from '../state/reminders';
 
 SplashScreen.preventAutoHideAsync().catch(() => {});
 initPlatform();
@@ -32,6 +33,7 @@ export default function RootLayout() {
 function Shell() {
   const { loaded } = useSettings();
   const t = useTheme();
+  useReminderSync();
 
   useEffect(() => {
     SystemUI.setBackgroundColorAsync(t.bg).catch(() => {});
@@ -56,6 +58,7 @@ function Shell() {
         <Stack.Screen name="add" options={modal} />
         <Stack.Screen name="portion" options={modal} />
         <Stack.Screen name="product-form" options={modal} />
+        <Stack.Screen name="reminder-form" options={modal} />
         <Stack.Screen name="scan" options={{ presentation: 'fullScreenModal', animation: 'fade' }} />
         <Stack.Screen name="ocr" options={{ presentation: 'fullScreenModal', animation: 'fade' }} />
         <Stack.Screen name="meals" options={modal} />

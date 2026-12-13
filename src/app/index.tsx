@@ -4,12 +4,13 @@
  */
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
-import { Redirect, router } from 'expo-router';
+import { Redirect, router, useLocalSearchParams } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { DayPicker } from '../components/DayPicker';
 import { CalorieSummary, MacroBar, MacroBars } from '../components/Summary';
 import { EntryList } from '../components/Lists';
+import { RemindersPanel } from '../components/RemindersPanel';
 import { Card, Empty, IconButton, Press, SectionTitle, T, tap } from '../components/ui';
 import { confirm, showActions, showError } from '../components/actions';
 import { monthGrid } from '../core/dates';
@@ -31,6 +32,14 @@ export default function Home() {
   const [entries, setEntries] = useState<Entry[]>([]);
   const [marked, setMarked] = useState<Set<string>>(new Set());
   const [month, setMonth] = useState(day);
+  const params = useLocalSearchParams<{ tab?: string }>();
+  const [tab, setTab] = useState<Tab>(params.tab === 'reminders' ? 'reminders' : 'food');
+  const [seenTab, setSeenTab] = useState(params.tab);
+  if (params.tab !== seenTab) {
+    // opened from a notification: /?tab=reminders
+    setSeenTab(params.tab);
+    if (params.tab === 'reminders') setTab('reminders');
+  }
 
   useEffect(() => {
     let alive = true;
@@ -154,13 +163,28 @@ export default function Home() {
           </View>
         </View>
 
-        <DayPicker day={day} onChange={selectDay} markedDays={marked} onMonthChange={onMonthChange} />
+        <Tabs value={tab} onChange={setTab} />
 
-        {settings.sections.filter((s) => s.visible).map((s) => (
-          <View key={s.id} style={{ marginTop: s.id === 'entries' ? 0 : space(3) }}>{sections[s.id]}</View>
-        ))}
+        {tab === 'food' ? (
+          <>
+            <DayPicker day={day} onChange={selectDay} markedDays={marked} onMonthChange={onMonthChange} />
+            {settings.sections.filter((s) => s.visible).map((s) => (
+              <View key={s.id} style={{ marginTop: s.id === 'entries' ? 0 : space(3) }}>{sections[s.id]}</View>
+            ))}
+          </>
+        ) : (
+          <RemindersPanel />
+        )}
       </ScrollView>
 
+      {tab === 'reminders' ? (
+        <View style={[styles.fabRow, { bottom: insets.bottom + space(3) }]} pointerEvents="box-none">
+          <Press testID="new-reminder" onPress={() => router.push('/reminder-form')} style={[styles.fab, { backgroundColor: t.text }]} accessibilityLabel="Nowe przypomnienie">
+            <Ionicons name="add" size={24} color={t.bg} />
+            <T v="heading" color={t.bg} style={{ marginLeft: 6 }}>Przypomnienie</T>
+          </Press>
+        </View>
+      ) : (
       <View style={[styles.fabRow, { bottom: insets.bottom + space(3) }]} pointerEvents="box-none">
         <Press testID="add-button" onPress={() => router.push('/add')} style={[styles.fab, { backgroundColor: t.text }]} accessibilityLabel="Dodaj produkt">
           <Ionicons name="add" size={24} color={t.bg} />
@@ -170,6 +194,31 @@ export default function Home() {
           <Ionicons name="scan-outline" size={24} color={t.accentText} />
         </Press>
       </View>
+      )}
+    </View>
+  );
+}
+
+type Tab = 'food' | 'reminders';
+const TABS: { id: Tab; label: string; icon: React.ComponentProps<typeof Ionicons>['name'] }[] = [
+  { id: 'food', label: 'Jedzenie', icon: 'restaurant-outline' },
+  { id: 'reminders', label: 'Przypomnienia', icon: 'alarm-outline' },
+];
+
+/** Segmented control under the header. */
+function Tabs({ value, onChange }: { value: Tab; onChange: (t: Tab) => void }) {
+  const t = useTheme();
+  return (
+    <View style={[styles.tabs, { backgroundColor: t.surfaceAlt }]} accessibilityRole="tablist">
+      {TABS.map((x) => {
+        const active = x.id === value;
+        return (
+          <Press key={x.id} testID={`tab-${x.id}`} onPress={() => onChange(x.id)} haptic={!active} style={[styles.tab, active && { backgroundColor: t.surface, shadowColor: '#000', shadowOpacity: 0.08, shadowRadius: 4, shadowOffset: { width: 0, height: 1 } }]} accessibilityLabel={x.label}>
+            <Ionicons name={x.icon} size={16} color={active ? t.text : t.textMuted} />
+            <T v="label" color={active ? t.text : t.textMuted} style={{ marginLeft: 6, fontWeight: active ? '600' : '500' }}>{x.label}</T>
+          </Press>
+        );
+      })}
     </View>
   );
 }
@@ -178,5 +227,7 @@ const styles = StyleSheet.create({
   top: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: space(3), paddingHorizontal: space(1) },
   fabRow: { position: 'absolute', left: 0, right: 0, flexDirection: 'row', justifyContent: 'center', gap: space(3) },
   fab: { height: 58, paddingHorizontal: space(8), borderRadius: radius.pill, flexDirection: 'row', alignItems: 'center', shadowColor: '#000', shadowOpacity: 0.18, shadowRadius: 16, shadowOffset: { width: 0, height: 8 } },
+  tabs: { flexDirection: 'row', borderRadius: radius.md, padding: 3, marginBottom: space(3) },
+  tab: { flex: 1, height: 36, borderRadius: radius.md - 3, flexDirection: 'row', alignItems: 'center', justifyContent: 'center' },
   fabSmall: { width: 58, height: 58, borderRadius: 29, alignItems: 'center', justifyContent: 'center', shadowColor: '#000', shadowOpacity: 0.18, shadowRadius: 16, shadowOffset: { width: 0, height: 8 } },
 });

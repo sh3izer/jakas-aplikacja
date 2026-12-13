@@ -132,6 +132,38 @@ self.addEventListener('fetch', (event) => {
 
   event.respondWith(caches.match(req).then((hit) => hit || fetch(req)));
 });
+
+// Reminders (Web Push from netlify/functions/reminders-cron.mts).
+self.addEventListener('push', (event) => {
+  let d = {};
+  try {
+    d = event.data ? event.data.json() : {};
+  } catch (e) {
+    d = { body: event.data ? event.data.text() : '' };
+  }
+  event.waitUntil(self.registration.showNotification(d.title || 'Kęs', {
+    body: d.body || '',
+    tag: d.tag || 'kes',
+    renotify: true,
+    vibrate: [400, 150, 400, 150, 800], // Android; iPhone uses its own pattern
+    icon: BASE + '/icons/icon-192.png',
+    badge: BASE + '/icons/icon-192.png',
+    data: { url: BASE + (d.url || '/') },
+  }));
+});
+
+self.addEventListener('notificationclick', (event) => {
+  event.notification.close();
+  const url = new URL((event.notification.data && event.notification.data.url) || BASE + '/', self.location.origin).href;
+  event.waitUntil(
+    self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((list) => {
+      for (const c of list) {
+        if ('focus' in c) return c.focus().then((w) => (w && 'navigate' in w ? w.navigate(url) : w)).catch(() => self.clients.openWindow(url));
+      }
+      return self.clients.openWindow(url);
+    }),
+  );
+});
 `;
 fs.writeFileSync(path.join(dist, 'sw.js'), sw);
 // Netlify / Cloudflare Pages SPA fallback
