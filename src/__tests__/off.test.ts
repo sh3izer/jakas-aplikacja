@@ -29,8 +29,14 @@ describe('mapOffProduct', () => {
     expect(p.nutrients.kcal).toBe(0.2);
     expect(p.nutrients.fiber).toBeNull();
     expect(p.status).toBe('community');
-    expect(p.servings.some((x) => x.label.startsWith('porcja'))).toBe(false); // OFF serving suggestions are not offered
-    expect(p.servings[0]).toEqual({ label: 'opakowanie (330 ml)', size: 330 });
+    expect(p.servings).toEqual([{ label: 'opakowanie (330 ml)', size: 330 }, { label: 'porcja z etykiety', size: 330 }]);
+  });
+  it('drops a label portion whose unit does not match the product (2 slices in g on a ml product)', () => {
+    const milk = mapOffProduct({ code: '96385074', product_name: 'Mleko', quantity: '1 l', serving_quantity: '50', serving_size: '2 kromki (50 g)', nutriments: { 'energy-kcal_100g': 64 } })!;
+    expect(milk.unit).toBe('ml');
+    expect(milk.servings).toEqual([{ label: 'opakowanie (1 l)', size: 1000 }]);
+    const bread = mapOffProduct({ code: '96385074', product_name: 'Chleb', quantity: '500 g', serving_quantity: '50', serving_size: '2 kromki (50 g)', nutriments: { 'energy-kcal_100g': 240 } })!;
+    expect(bread.servings[1]).toEqual({ label: 'porcja z etykiety', size: 50 });
   });
   it('falls back to kJ and sodium, marks incomplete products unverified', () => {
     const p = mapOffProduct({ code: '96385074', product_name: 'X', nutriments: { 'energy-kj_100g': 418.4, sodium_100g: 0.4 } })!;

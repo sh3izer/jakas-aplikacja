@@ -19,6 +19,7 @@ import { isOcrAvailable, ocrConfidenceThreshold, recognizeText } from '../../mod
 import { aiScanEnabledOnServer, aiScanSupported, scanLabelWithAi } from '../services/labelScan';
 import { getRepo } from '../services/database';
 import { findByBarcode } from '../services/productLookup';
+import { useCameraBoost } from '../services/cameraBoost';
 import { isValidBarcode, normalizeBarcode } from '../core/off';
 import { setPendingOcr } from '../state/handoff';
 import { useSettings } from '../state/settings';
@@ -44,7 +45,7 @@ export default function Ocr() {
     if (!isValidBarcode(code) || handled.current === code) return;
     handled.current = code;
     setLive({ code, state: 'looking' });
-    findByBarcode(code)
+    findByBarcode(code, { onlineTimeoutMs: 3500 })
       .catch(() => findByBarcode(code, { online: false })) // offline: phone + offline pack only
       .then(({ product }) => {
         if (handled.current !== code) return;
@@ -59,6 +60,7 @@ export default function Ocr() {
       .catch(() => setLive({ code, state: 'missing' }));
   }, [params.mode]);
   const camera = useRef<CameraView>(null);
+  useCameraBoost(!!permission?.granted);
 
   const manual = () => router.replace({ pathname: '/product-form', params: { barcode: params.barcode ?? '', mode: params.mode ?? 'day', name: params.name ?? '' } });
 
@@ -211,7 +213,7 @@ export default function Ocr() {
           <View testID="live-code" style={[styles.mode, { backgroundColor: 'rgba(255,255,255,0.94)' }]}>
             {live.state === 'looking' ? <ActivityIndicator size="small" /> : <Ionicons name="barcode-outline" size={16} color="#111" />}
             <T v="caption" color="#111" style={{ marginLeft: 6, flexShrink: 1 }}>
-              {live.state === 'looking' ? `Kod ${live.code} — szukam…` : `Kod ${live.code}${live.name ? ` (${live.name})` : ''}: brak wartości w bazie`}
+              {live.state === 'looking' ? `Kod ${live.code} — sprawdzam bazę…` : `Kod ${live.code}${live.name ? ` (${live.name})` : ''}: brak wartości w bazie`}
             </T>
           </View>
         ) : null}
@@ -270,7 +272,7 @@ const styles = StyleSheet.create({
   center: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: space(8) },
   top: { position: 'absolute', top: 0, left: 0, right: 0, flexDirection: 'row', justifyContent: 'space-between', paddingHorizontal: space(4) },
   guideWrap: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, alignItems: 'center', justifyContent: 'center' },
-  guide: { width: '82%', aspectRatio: 0.85, borderWidth: 2, borderColor: 'rgba(255,255,255,0.8)', borderRadius: radius.lg, borderStyle: 'dashed' },
+  guide: { width: '70%', aspectRatio: 0.9, borderWidth: 2, borderColor: 'rgba(255,255,255,0.8)', borderRadius: radius.lg, borderStyle: 'dashed' },
   controls: { position: 'absolute', left: 0, right: 0, bottom: 0, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-around' },
   side: { width: 52, height: 52, borderRadius: 26, backgroundColor: 'rgba(0,0,0,0.45)', alignItems: 'center', justifyContent: 'center' },
   shutter: { width: 78, height: 78, borderRadius: 39, borderWidth: 4, borderColor: '#fff', alignItems: 'center', justifyContent: 'center' },

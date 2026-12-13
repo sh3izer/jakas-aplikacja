@@ -19,6 +19,7 @@ import { isValidBarcode, normalizeBarcode } from '../core/off';
 import type { Product } from '../core/types';
 import { OffError } from '../services/openFoodFacts';
 import { findByBarcode } from '../services/productLookup';
+import { useCameraBoost } from '../services/cameraBoost';
 import { aiScanEnabledOnServer, aiScanSupported, scanLabelWithAi } from '../services/labelScan';
 import { setPickedBarcode } from '../state/handoff';
 import { useSettings } from '../state/settings';
@@ -41,6 +42,7 @@ export default function Scan() {
   const { mode } = useLocalSearchParams<{ mode?: string }>();
   const [permission, requestPermission] = useCameraPermissions();
   const [torch, setTorch] = useState(false);
+  useCameraBoost(!!permission?.granted);
   const [state, setState] = useState<State>({ kind: 'scanning' });
   const busy = useRef(false);
   const invalidCount = useRef(0);
@@ -262,7 +264,7 @@ const styles = StyleSheet.create({
   center: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: space(8) },
   top: { position: 'absolute', top: 0, left: 0, right: 0, flexDirection: 'row', justifyContent: 'space-between', paddingHorizontal: space(4) },
   frameWrap: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, alignItems: 'center', justifyContent: 'center' },
-  frame: { width: '78%', aspectRatio: 1.7, borderWidth: 2.5, borderRadius: radius.lg },
+  frame: { width: '66%', aspectRatio: 1.9, borderWidth: 2.5, borderRadius: radius.lg },
   bottom: { position: 'absolute', left: 0, right: 0, bottom: 0, alignItems: 'center' },
   photoBtn: { flexDirection: 'row', alignItems: 'center', backgroundColor: 'rgba(255,255,255,0.94)', borderRadius: radius.pill, paddingHorizontal: 18, paddingVertical: 12 },
   sheet: { position: 'absolute', left: 0, right: 0, bottom: 0, borderTopLeftRadius: radius.xl, borderTopRightRadius: radius.xl, padding: space(5) },

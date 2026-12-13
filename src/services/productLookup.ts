@@ -13,7 +13,7 @@ import { rememberProduct } from '../state/handoff';
 
 export type LookupSource = 'local' | 'pack' | 'online';
 
-export async function findByBarcode(code: string, opts: { online?: boolean } = {}): Promise<{ product: Product | null; source: LookupSource | null }> {
+export async function findByBarcode(code: string, opts: { online?: boolean; onlineTimeoutMs?: number } = {}): Promise<{ product: Product | null; source: LookupSource | null }> {
   const repo = await getRepo();
   const local = await repo.getProductByBarcode(code);
   if (local) return { product: local, source: 'local' };
@@ -27,7 +27,7 @@ export async function findByBarcode(code: string, opts: { online?: boolean } = {
     return { product: packed, source: 'pack' };
   }
   if (opts.online === false) return { product: null, source: null };
-  const online = await fetchByBarcode(code);
+  const online = await fetchByBarcode(code, opts.onlineTimeoutMs);
   if (online) {
     await save(online);
     return { product: online, source: 'online' };

@@ -12,7 +12,7 @@
  */
 
 /** Order of the values in a packed record. */
-export const PACK_FIELDS = ['name', 'brand', 'quantity', 'per', 'kcal', 'kj', 'protein', 'carbs', 'sugars', 'fat', 'fiber', 'salt', 'sodium'] as const;
+export const PACK_FIELDS = ['name', 'brand', 'quantity', 'per', 'kcal', 'kj', 'protein', 'carbs', 'sugars', 'fat', 'fiber', 'salt', 'sodium', 'servingQty', 'servingSize'] as const;
 export type PackRecord = (string | number | null)[];
 
 export interface PackMeta {
@@ -47,6 +47,8 @@ const COLS = {
   fiber: 'fiber_100g',
   salt: 'salt_100g',
   sodium: 'sodium_100g',
+  servingQty: 'serving_quantity',
+  servingSize: 'serving_size',
 } as const;
 
 export type ColumnIndex = Record<keyof typeof COLS, number>;
@@ -98,6 +100,8 @@ export function rowToRecord(cols: string[], idx: ColumnIndex): [string, PackReco
     at('protein', 100), at('carbs', 100), at('sugars', 100), at('fat', 100), at('fiber', 100),
     salt,
     salt == null ? at('sodium', 40, 4) : null,
+    at('servingQty', 2000, 1),
+    clean(idx.servingSize >= 0 ? cols[idx.servingSize] : '').slice(0, 40) || null,
   ];
   while (rec.length && (rec[rec.length - 1] == null || rec[rec.length - 1] === '')) rec.pop(); // smaller files
   return [code, rec];
@@ -112,6 +116,8 @@ export function recordToOff(code: string, r: PackRecord) {
     brands: (r[1] as string | null) ?? undefined,
     quantity: (r[2] as string | null) ?? undefined,
     nutrition_data_per: r[3] === 'ml' ? '100ml' : undefined,
+    serving_quantity: v(13),
+    serving_size: typeof r[14] === 'string' ? r[14] : undefined,
     nutriments: {
       'energy-kcal_100g': v(4) as number | undefined,
       'energy-kj_100g': v(5) as number | undefined,

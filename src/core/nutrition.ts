@@ -25,6 +25,14 @@ export interface Reference {
 
 /** Serving label used for "the whole package" (net weight from the label). */
 export const PACKAGE_LABEL = 'całe opakowanie';
+/** Portion size printed on the label (Open Food Facts / table photo). */
+export const LABEL_PORTION = 'porcja z etykiety';
+export const isPackageServing = (label: string) => label === PACKAGE_LABEL || label.startsWith('opakowanie');
+/** Chip text: „całe opakowanie (500 g)”, „porcja z etykiety (30 g)”. */
+export function servingText(s: { label: string; size: number }, unit: string): string {
+  if (isPackageServing(s.label)) return `${PACKAGE_LABEL} (${formatNumber(s.size, 1)} ${unit})`;
+  return s.label.includes('(') ? s.label : `${s.label} (${formatNumber(s.size, 1)} ${unit})`;
+}
 
 /** Portions cached from Open Food Facts by older versions („porcja (2 kromki)”) — no longer shown. */
 export const isOffServing = (label: string) => label.startsWith('porcja (');

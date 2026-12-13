@@ -11,7 +11,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { Button, Chip, Field, Notice, Press, SectionTitle, SheetHeader, T } from '../components/ui';
 import { alert, confirm, showError } from '../components/actions';
 import {
-  BasisUnit, NUTRIENT_KEYS, PACKAGE_LABEL, Serving, isOffServing, NUTRIENT_LABELS, NUTRIENT_UNITS, NutrientKey, Nutrients, defaultReferenceAmount, emptyNutrients,
+  BasisUnit, NUTRIENT_KEYS, PACKAGE_LABEL, LABEL_PORTION, Serving, isOffServing, NUTRIENT_LABELS, NUTRIENT_UNITS, NutrientKey, Nutrients, defaultReferenceAmount, emptyNutrients,
   formatNumber, parseDecimal, validateReference,
 } from '../core/nutrition';
 import type { Product } from '../core/types';
@@ -56,6 +56,9 @@ export default function ProductForm() {
   const [fromOcr, setFromOcr] = useState(false);
   const [ocrRows, setOcrRows] = useState<string[]>([]);
   const [saving, setSaving] = useState(false);
+  // After a scan: short result panel; the full form is one tap away.
+  const [more, setMore] = useState(false);
+  const compact = fromOcr && !existing && !more;
 
   useEffect(() => {
     (async () => {
@@ -77,7 +80,7 @@ export default function ProductForm() {
           }
           if (!tb.basis.detected) r.basis = { reason: tb.basis.reason, confirmed: false };
           if (tb.servingSize && tb.basis.unit !== 'portion') {
-            setServingLabel('porcja');
+            setServingLabel(LABEL_PORTION);
             setServingSize(formatNumber(tb.servingSize, 1));
           }
           if (tb.packageSize && tb.basis.unit !== 'portion') setPackageSize(formatNumber(tb.packageSize, 1));
@@ -128,7 +131,7 @@ export default function ProductForm() {
       if (n == null) errors.push(`${NUTRIENT_LABELS[k]}: „${raw}” nie jest poprawną liczbą`);
       else nutrients[k] = n;
     }
-    if (!name.trim()) errors.push('Podaj nazwę produktu');
+    if (!name.trim() && !fromOcr) errors.push('Podaj nazwę produktu');
     if (nutrients.kcal == null) errors.push('Podaj wartość energetyczną (kcal)');
     return { nutrients, errors };
   };
@@ -177,7 +180,7 @@ export default function ProductForm() {
         const now = Date.now();
         const p: Product = {
           id: existing?.id ?? newId(fromOcr ? 'o' : 'u'),
-          name: name.trim(),
+          name: name.trim() || defaultScanName(barcode),
           brand: brand.trim() || null,
           barcode: code || null,
           source: existing?.source ?? (fromOcr ? 'ocr' : 'user'),
@@ -224,7 +227,7 @@ export default function ProductForm() {
   const basisText = unit === 'portion' ? '1 porcję' : `100 ${unit}`;
   return (
     <KeyboardAvoidingView style={{ flex: 1, backgroundColor: t.bg }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
-      <SheetHeader title={existing ? 'Edytuj produkt' : fromOcr ? 'Sprawdź odczyt' : 'Nowy produkt'} onClose={() => router.back()} />
+      <SheetHeader title={existing ? 'Edytuj produkt' : fromOcr ? (barcode ? 'Nowy produkt z kodu' : 'Odczytana tabela') : 'Nowy produkt'} onClose={() => router.back()} />
       <ScrollView contentContainerStyle={{ padding: space(4), paddingBottom: space(8) }} keyboardShouldPersistTaps="handled">
         {fromOcr ? (
           <Notice kind={pending.length ? 'warning' : 'info'}>
@@ -238,8 +241,14 @@ export default function ProductForm() {
         ) : null}
 
         <View style={{ gap: space(3), marginTop: space(4) }}>
-          <Field testID="product-name" label="Nazwa" value={name} onChangeText={setName} placeholder="np. Twaróg półtłusty" autoFocus={!existing && !fromOcr} />
-          <View style={{ flexDirection: 'row', gap: space(3) }}>
+          <Field testID="product-name" label={fromOcr ? 'Nazwa (opcjonalnie)' : 'Nazwa'} value={name} onChangeText={setName} placeholder={fromOcr ? defaultScanName(barcode) : 'np. Twaróg półtłusty'} autoFocus={!existing && !fromOcr} />
+          {compact && barcode ? (
+            <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+              <Ionicons name="barcode-outline" size={16} color={t.textMuted} />
+              <T v="caption" testID="compact-barcode" style={{ marginLeft: 6 }}>Kod {barcode} — po zapisaniu produkt otworzy się od razu po zeskanowaniu</T>
+            </View>
+          ) : null}
+          {compact ? null : <View style={{ flexDirection: 'row', gap: space(3) }}>
             <Field containerStyle={{ flex: 1 }} label="Marka / sieć (opcjonalnie)" value={brand} onChangeText={setBrand} placeholder="—" />
             <Field
               containerStyle={{ flex: 1 }}
@@ -258,18 +267,22 @@ export default function ProductForm() {
                 </Press>
               }
             />
-          </View>
-          {barcodeFromPhoto ? (
+          </View>}
+          {barcodeFromPhoto && !compact ? (
             <Notice kind="info">Kod kreskowy odczytano ze zdjęcia (cyfra kontrolna się zgadza). Sprawdź go — po zapisaniu ten produkt znajdzie się od razu po zeskanowaniu kodu.</Notice>
           ) : null}
         </View>
 
-        <SectionTitle>Wartości podane na</SectionTitle>
-        <View style={{ flexDirection: 'row', gap: 8 }}>
-          {(['g', 'ml', 'portion'] as BasisUnit[]).map((u) => (
-            <Chip key={u} label={u === 'portion' ? '1 porcję' : `100 ${u}`} active={unit === u} onPress={() => { setUnit(u); if (review.basis) confirmField('basis'); }} />
-          ))}
-        </View>
+        {compact && !(review.basis && !review.basis.confirmed) ? null : (
+          <>
+            <SectionTitle>Wartości podane na</SectionTitle>
+            <View style={{ flexDirection: 'row', gap: 8 }}>
+              {(['g', 'ml', 'portion'] as BasisUnit[]).map((u) => (
+                <Chip key={u} label={u === 'portion' ? '1 porcję' : `100 ${u}`} active={unit === u} onPress={() => { setUnit(u); if (review.basis) confirmField('basis'); }} />
+              ))}
+            </View>
+          </>
+        )}
         {review.basis && !review.basis.confirmed ? (
           <ReviewBar reason={review.basis.reason} onConfirm={() => confirmField('basis')} />
         ) : null}
@@ -337,15 +350,23 @@ export default function ProductForm() {
                 Opcjonalnie. Wartości są podane na 100 {unit} — wpisz masę całego produktu z opakowania, a przy dodawaniu wybierzesz „{PACKAGE_LABEL}” jednym dotknięciem.
               </T>
             </View>
-            <SectionTitle>Porcja (opcjonalnie)</SectionTitle>
-            <View style={{ flexDirection: 'row', gap: space(3) }}>
-              <Field containerStyle={{ flex: 1 }} label="Nazwa porcji" value={servingLabel} onChangeText={setServingLabel} placeholder="np. kromka" />
-              <Field containerStyle={{ width: 140 }} label="Wielkość" value={servingSize} onChangeText={setServingSize} keyboardType="decimal-pad" suffix={unit} placeholder="—" />
-            </View>
+            {compact ? null : (
+              <>
+                <SectionTitle>Porcja (opcjonalnie)</SectionTitle>
+                <View style={{ flexDirection: 'row', gap: space(3) }}>
+                  <Field containerStyle={{ flex: 1 }} label="Nazwa porcji" value={servingLabel} onChangeText={setServingLabel} placeholder="np. kromka" />
+                  <Field containerStyle={{ width: 140 }} label="Wielkość" value={servingSize} onChangeText={setServingSize} keyboardType="decimal-pad" suffix={unit} placeholder="—" />
+                </View>
+              </>
+            )}
           </>
         ) : null}
 
-        {ocrRows.length ? (
+        {compact ? (
+          <Button testID="more-options" title="Więcej opcji (marka, kod, porcja, jednostka)" kind="ghost" onPress={() => setMore(true)} style={{ marginTop: space(4) }} />
+        ) : null}
+
+        {ocrRows.length && !compact ? (
           <>
             <SectionTitle>Rozpoznany tekst</SectionTitle>
             <View style={[styles.card, { backgroundColor: t.surface, borderColor: t.border }]}>
@@ -359,7 +380,7 @@ export default function ProductForm() {
         ) : null}
       </ScrollView>
       <View style={{ padding: space(4), paddingBottom: insets.bottom + space(3) }}>
-        <Button testID="product-save" title={pending.length ? `Do sprawdzenia: ${pending.length}` : 'Zapisz produkt'} onPress={save} loading={saving} kind={pending.length ? 'secondary' : 'primary'} />
+        <Button testID="product-save" title={pending.length ? `Do sprawdzenia: ${pending.length}` : fromOcr && !existing ? 'Dalej — wybierz ilość' : 'Zapisz produkt'} onPress={save} loading={saving} kind={pending.length ? 'secondary' : 'primary'} />
       </View>
     </KeyboardAvoidingView>
   );
@@ -383,3 +404,10 @@ const styles = StyleSheet.create({
   review: { flexDirection: 'row', alignItems: 'center', borderRadius: radius.sm, paddingHorizontal: 10, paddingVertical: 6, marginTop: 6 },
   confirm: { borderWidth: 1, borderRadius: radius.pill, paddingHorizontal: 10, paddingVertical: 4, marginLeft: 8 },
 });
+
+/** Name used when a scanned product is saved without one (can be renamed later). */
+function defaultScanName(barcode: string): string {
+  if (barcode.trim()) return `Produkt ${barcode.trim()}`;
+  const d = new Date();
+  return `Produkt z tabeli ${String(d.getDate()).padStart(2, '0')}.${String(d.getMonth() + 1).padStart(2, '0')}`;
+}

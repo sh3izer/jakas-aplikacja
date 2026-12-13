@@ -2,7 +2,7 @@
  * Open Food Facts → Product mapping (pure, unit-tested).
  * Docs: https://openfoodfacts.github.io/openfoodfacts-server/api/
  */
-import { BasisUnit, Nutrients, Serving, emptyNutrients, isFiniteNumber, KJ_PER_KCAL } from './nutrition';
+import { BasisUnit, LABEL_PORTION, Nutrients, Serving, emptyNutrients, isFiniteNumber, KJ_PER_KCAL } from './nutrition';
 import type { Product } from './types';
 
 export interface OffProduct {
@@ -74,14 +74,18 @@ export function mapOffProduct(p: OffProduct, now = Date.now()): Product | null {
   }
   const unit: BasisUnit = detectLiquid(p) ? 'ml' : 'g';
   const servings: Serving[] = [];
-  // OFF "serving" suggestions (e.g. „2 kromki”, often in g for a ml product) are
-  // not offered — only the whole package and the user's own portions.
   const pkg = p.quantity ? /(\d+(?:[.,]\d+)?)\s*(kg|g|ml|cl|l)\b/i.exec(p.quantity) : null;
   if (pkg) {
     const factor: Record<string, number> = { kg: 1000, g: 1, ml: 1, cl: 10, l: 1000 };
     const size = Math.round(Number(pkg[1].replace(',', '.')) * factor[pkg[2].toLowerCase()]);
     if (size > 0 && size <= 5000) servings.push({ label: `opakowanie (${p.quantity!.trim()})`, size });
   }
+  // Portion printed on the label — only when its unit matches the product's
+  // (a „2 kromki (50 g)” portion on a ml product made no sense).
+  const sq = num(p.serving_quantity);
+  const ss = p.serving_size ?? '';
+  const ssUnit = /\d\s*ml\b/i.test(ss) ? 'ml' : /\d\s*g\b/i.test(ss) ? 'g' : null;
+  if (sq && sq > 0 && sq <= 2000 && ssUnit === unit) servings.push({ label: LABEL_PORTION, size: Math.round(sq * 10) / 10 });
   const hasCore = [nutrients.kcal, nutrients.protein, nutrients.carbs, nutrients.fat].every(isFiniteNumber);
   return {
     id: code ? `off:${code}` : `off:${now.toString(36)}`,

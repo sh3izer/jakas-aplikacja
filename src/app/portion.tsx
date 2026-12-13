@@ -14,7 +14,7 @@ import { Button, Chip, Divider, Notice, Press, SheetHeader, StatusBadge, T, tap,
 import { confirm, showError } from '../components/actions';
 import { dayTitle, daySubtitle } from '../core/dates';
 import {
-  NUTRIENT_KEYS, NUTRIENT_LABELS, PACKAGE_LABEL, isOffServing, Serving, formatNumber, formatNutrient, isFiniteNumber, parseDecimal, scaleNutrients,
+  NUTRIENT_KEYS, NUTRIENT_LABELS, isOffServing, isPackageServing, servingText, Serving, formatNumber, formatNutrient, isFiniteNumber, parseDecimal, scaleNutrients,
 } from '../core/nutrition';
 import type { Entry, Product } from '../core/types';
 import { newId } from '../core/types';
@@ -76,8 +76,9 @@ export default function Portion() {
       initialised.current = true;
       const preset = params.quantity ? parseDecimal(params.quantity) : null;
       if (p.unit === 'portion') setAmount(preset ? formatNumber(preset, 2) : '1');
-      else if (p.servings.length && !preset) {
-        setUnit({ kind: 'serving', serving: p.servings[0] });
+      else if (!preset && visibleServings(p).length) {
+        // Packaged food is usually eaten whole: preselect the whole package.
+        setUnit({ kind: 'serving', serving: visibleServings(p)[0] });
         setAmount('1');
       } else setAmount(preset ? formatNumber(preset, 1) : '100');
     })().catch(showError);
@@ -209,28 +210,28 @@ export default function Portion() {
                   style={[styles.amountInput, noWebOutline, { color: valid ? t.text : t.danger }]}
                   accessibilityLabel="Ilość"
                 />
-                <T v="heading" color={t.textMuted}>{unit.kind === 'serving' ? `× ${unit.serving.label}` : baseLabel}</T>
+                <T v="heading" color={t.textMuted}>{unit.kind === 'serving' ? `× ${isPackageServing(unit.serving.label) ? 'opakowanie' : unit.serving.label}` : baseLabel}</T>
               </View>
               {unit.kind === 'serving' && valid ? (
-                <T v="caption" style={{ marginTop: 2 }}>= {formatNumber(quantity!, 1)} {product.unit}</T>
+                <T v="label" testID="portion-weight" color={t.textMuted} style={{ marginTop: 2, fontWeight: "600" }}>= {formatNumber(quantity!, 1)} {product.unit}</T>
               ) : null}
               {!valid && amount !== '' ? <T v="caption" color={t.danger}>Wpisz liczbę większą od zera (np. 150 lub 1,5)</T> : null}
 
-              <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8, paddingTop: space(3) }} keyboardShouldPersistTaps="handled">
-                <Chip label={baseLabel} active={unit.kind === 'base'} onPress={() => {
-                  if (unit.kind === 'serving' && valid) setAmount(formatNumber(quantity!, 1));
-                  setUnit({ kind: 'base' });
-                }} />
-                {product.servings.filter((s) => !isOffServing(s.label)).map((s) => (
-                  <Chip key={s.label} label={s.label.includes('(') ? s.label : `${s.label} (${formatNumber(s.size, 1)} ${product.unit})`} active={unit.kind === 'serving' && unit.serving.label === s.label} onPress={() => {
+              <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, paddingTop: space(3) }}>
+                {visibleServings(product).map((s) => (
+                  <Chip key={s.label} label={servingText(s, product.unit)} active={unit.kind === 'serving' && unit.serving.label === s.label} onPress={() => {
                     setUnit({ kind: 'serving', serving: s });
                     setAmount('1');
                   }} />
                 ))}
-                {!editing && product.unit !== 'portion' && !product.servings.some((s) => s.label === PACKAGE_LABEL || s.label.startsWith('opakowanie')) ? (
+                {!editing && product.unit !== 'portion' && !product.servings.some((s) => isPackageServing(s.label)) ? (
                   <Chip label="całe opakowanie…" icon="add" active={false} onPress={() => router.push({ pathname: '/product-form', params: { id: product.id } })} />
                 ) : null}
-              </ScrollView>
+                <Chip label={product.unit === 'g' ? 'gramy' : product.unit === 'ml' ? 'mililitry' : 'porcje'} active={unit.kind === 'base'} onPress={() => {
+                  if (unit.kind === 'serving' && valid) setAmount(formatNumber(quantity!, 1));
+                  setUnit({ kind: 'base' });
+                }} />
+              </View>
               <View style={{ flexDirection: 'row', gap: 8, paddingTop: space(2), flexWrap: 'wrap' }}>
                 {presets.map((v) => (
                   <Press key={v} onPress={() => setAmount(formatNumber(v, 2))} style={[styles.preset, { backgroundColor: t.surfaceAlt }]} accessibilityLabel={`Ustaw ${v}`}>
@@ -326,3 +327,9 @@ const styles = StyleSheet.create({
   kcalRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline', paddingBottom: space(3) },
   nRow: { flexDirection: 'row', justifyContent: 'space-between', paddingVertical: 7 },
 });
+
+/** Package first, then the label portion and the user's own portions (legacy OFF suggestions hidden). */
+function visibleServings(p: Product) {
+  const list = p.servings.filter((s) => !isOffServing(s.label));
+  return [...list.filter((s) => isPackageServing(s.label)), ...list.filter((s) => !isPackageServing(s.label))];
+}

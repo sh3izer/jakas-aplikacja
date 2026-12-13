@@ -36,10 +36,10 @@ async function getJson(url: string, timeoutMs = 8000): Promise<any> {
   }
 }
 
-export async function fetchByBarcode(rawCode: string): Promise<Product | null> {
+export async function fetchByBarcode(rawCode: string, timeoutMs = 8000): Promise<Product | null> {
   const code = normalizeBarcode(rawCode);
   try {
-    const json = await getJson(`${BASE}/api/v2/product/${encodeURIComponent(code)}.json?fields=${FIELDS}&lc=pl`);
+    const json = await getJson(`${BASE}/api/v2/product/${encodeURIComponent(code)}.json?fields=${FIELDS}&lc=pl`, timeoutMs);
     if (!json || json.status === 0 || !json.product) return null;
     return mapOffProduct({ ...(json.product as OffProduct), code });
   } catch (e) {
