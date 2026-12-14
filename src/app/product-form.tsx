@@ -18,6 +18,7 @@ import type { Product } from '../core/types';
 import { newId } from '../core/types';
 import { getRepo } from '../services/database';
 import { recallProduct, takePendingOcr, takePickedBarcode } from '../state/handoff';
+import { type ParsedTable, impliedPortionSize } from '../core/ocr/parseNutritionTable';
 import { isValidBarcode, normalizeBarcode } from '../core/off';
 import { notifyDataChanged } from '../state/store';
 import { useSettings } from '../state/settings';
@@ -51,8 +52,10 @@ export default function ProductForm() {
   const [servingSize, setServingSize] = useState('');
   const [packageSize, setPackageSize] = useState('');
   const [gi, setGi] = useState('');
-  const { settings } = useSettings();
+  const { settings, update } = useSettings();
   const [review, setReview] = useState<Review>({});
+  // Table with both columns: per 100 g/ml or the „porcja” column as one whole dish.
+  const [dish, setDish] = useState<{ main: ParsedTable; whole: boolean } | null>(null);
   const [fromOcr, setFromOcr] = useState(false);
   const [ocrRows, setOcrRows] = useState<string[]>([]);
   const [saving, setSaving] = useState(false);
@@ -68,24 +71,11 @@ export default function ProductForm() {
           const tb = pending.table;
           setFromOcr(true);
           setOcrRows(tb.rows);
-          setUnit(tb.basis.unit);
           if (pending.barcode) setBarcode(pending.barcode);
           if (pending.barcodeFromPhoto) setBarcodeFromPhoto(true);
-          const v = {} as Record<NutrientKey, string>;
-          const r: Review = {};
-          for (const k of NUTRIENT_KEYS) {
-            const f = tb.fields[k];
-            v[k] = f.value == null ? '' : formatNumber(f.value, k === 'salt' ? 3 : 2);
-            if (f.status === 'review') r[k] = { reason: f.reason, confirmed: false };
-          }
-          if (!tb.basis.detected) r.basis = { reason: tb.basis.reason, confirmed: false };
-          if (tb.servingSize && tb.basis.unit !== 'portion') {
-            setServingLabel(LABEL_PORTION);
-            setServingSize(formatNumber(tb.servingSize, 1));
-          }
-          if (tb.packageSize && tb.basis.unit !== 'portion') setPackageSize(formatNumber(tb.packageSize, 1));
-          setValues(v);
-          setReview(r);
+          const whole = !!tb.portionTable && settings.scanWholeDish;
+          if (tb.portionTable) setDish({ main: tb, whole });
+          applyTable(whole ? tb.portionTable! : tb);
         }
       }
       if (params.id) {
@@ -109,7 +99,35 @@ export default function ProductForm() {
         }
       }
     })().catch(showError);
+    // Only the scan being opened matters; the remembered choice is read once.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [params.id, params.ocr]);
+
+  /** Fills the form from a recognised table (main one or its „porcja” column). */
+  function applyTable(tb: ParsedTable) {
+    setUnit(tb.basis.unit);
+    const v = {} as Record<NutrientKey, string>;
+    const r: Review = {};
+    for (const k of NUTRIENT_KEYS) {
+      const f = tb.fields[k];
+      v[k] = f.value == null ? '' : formatNumber(f.value, k === 'salt' ? 3 : 2);
+      if (f.status === 'review') r[k] = { reason: f.reason, confirmed: false };
+    }
+    if (!tb.basis.detected) r.basis = { reason: tb.basis.reason, confirmed: false };
+    const perPortion = tb.basis.unit === 'portion';
+    setServingLabel(tb.servingSize && !perPortion ? LABEL_PORTION : '');
+    setServingSize(tb.servingSize && !perPortion ? formatNumber(tb.servingSize, 1) : '');
+    setPackageSize(tb.packageSize && !perPortion ? formatNumber(tb.packageSize, 1) : '');
+    setValues(v);
+    setReview(r);
+  }
+
+  const chooseWhole = (whole: boolean) => {
+    if (!dish || dish.whole === whole) return;
+    setDish({ ...dish, whole });
+    applyTable(whole ? dish.main.portionTable! : dish.main);
+    update({ scanWholeDish: whole }).catch(() => {});
+  };
 
   const setValue = (k: NutrientKey) => (s: string) => {
     setValues((v) => ({ ...v, [k]: s }));
@@ -273,6 +291,8 @@ export default function ProductForm() {
           ) : null}
         </View>
 
+        {dish ? <DishChoice main={dish.main} whole={dish.whole} onChoose={chooseWhole} /> : null}
+
         {compact && !(review.basis && !review.basis.confirmed) ? null : (
           <>
             <SectionTitle>Wartości podane na</SectionTitle>
@@ -383,6 +403,27 @@ export default function ProductForm() {
         <Button testID="product-save" title={pending.length ? `Do sprawdzenia: ${pending.length}` : fromOcr && !existing ? 'Dalej — wybierz ilość' : 'Zapisz produkt'} onPress={save} loading={saving} kind={pending.length ? 'secondary' : 'primary'} />
       </View>
     </KeyboardAvoidingView>
+  );
+}
+
+/** Label with both columns: save per 100 g/ml, or the portion column as one whole dish (weight not needed). */
+function DishChoice({ main, whole, onChoose }: { main: ParsedTable; whole: boolean; onChoose: (whole: boolean) => void }) {
+  const per = `100 ${main.basis.unit === 'ml' ? 'ml' : 'g'}`;
+  const size = main.servingSize ?? impliedPortionSize(main);
+  const sizeText = size ? `${main.servingSize ? '' : 'ok. '}${formatNumber(size, 0)} ${main.basis.unit === 'ml' ? 'ml' : 'g'}` : null;
+  return (
+    <>
+      <SectionTitle>Tabela ma dwie kolumny — zapisz</SectionTitle>
+      <View style={{ flexDirection: 'row', gap: 8 }}>
+        <Chip testID="dish-per100" label={`Na ${per}`} active={!whole} onPress={() => onChoose(false)} />
+        <Chip testID="dish-whole" label="Całe danie (porcja)" active={whole} onPress={() => onChoose(true)} />
+      </View>
+      <T v="caption" testID="dish-hint" style={{ marginTop: 6, lineHeight: 18 }}>
+        {whole
+          ? `Zapisuję wartości z kolumny porcji — przy dodawaniu wystarczy „1 porcja”, masa nie jest potrzebna.${sizeText ? ` Porcja to ${sizeText}${main.servingSize ? '' : ' (wyliczone z kalorii obu kolumn)'}.` : ''}`
+          : `Danie bez podanej masy (np. catering)? Wybierz „Całe danie” — zapiszę wartości z kolumny porcji. Zapamiętam ten wybór przy kolejnych skanach.`}
+      </T>
+    </>
   );
 }
 

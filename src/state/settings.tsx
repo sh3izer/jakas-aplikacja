@@ -24,6 +24,8 @@ export interface Settings {
   aiScanCode: string;
   /** Show glycemic load (for insulin resistance). Off by default. */
   glycemicLoad: boolean;
+  /** Scanned table with both columns: save the „porcja” column (whole dish) — remembered from the last choice. */
+  scanWholeDish: boolean;
 }
 
 export const MACRO_PALETTE = ['#4F7CFF', '#8B6CFF', '#1FB5A9', '#3FB66B', '#F2B53A', '#FF8A3D', '#F0566E', '#E36FD1', '#7A8494'];
@@ -42,6 +44,7 @@ export const DEFAULT_SETTINGS: Settings = {
   haptics: true,
   aiScanCode: '',
   glycemicLoad: false,
+  scanWholeDish: false,
 };
 
 export const SECTION_LABELS: Record<SectionId, string> = {

@@ -1,4 +1,4 @@
-import { OcrLine, extractNumbers, needsReview, normalizeText, parseNutritionTable } from '../core/ocr/parseNutritionTable';
+import { OcrLine, extractNumbers, impliedPortionSize, needsReview, normalizeText, parseNutritionTable } from '../core/ocr/parseNutritionTable';
 
 const lines = (...t: string[]): OcrLine[] => t.map((text) => ({ text, confidence: 1 }));
 
@@ -152,5 +152,50 @@ describe('parseNutritionTable — German/English labels', () => {
     expect(t.fields.sugars.value).toBe(56.3);
     expect(t.fields.protein.value).toBe(6.3);
     expect(t.fields.salt.value).toBe(0.107);
+  });
+});
+
+describe('parseNutritionTable — portion column as a second table', () => {
+  it('reads the „porcja” column of a two-column table', () => {
+    const t = parseNutritionTable(lines(
+      'Wartość odżywcza', 'w 100 g', 'w porcji 30 g', '%RWS*',
+      'Wartość energetyczna 1554 kJ / 368 kcal 466 kJ / 110 kcal 6%',
+      'Tłuszcz 6,5 g 2,0 g 3%',
+      'Węglowodany 60 g 18 g 7%',
+      'w tym cukry 1,2 g 0,4 g <1%',
+      'Białko 13 g 3,9 g 8%',
+      'Sól 0,02 g <0,01 g 0%',
+    ));
+    expect(t.fields.kcal.value).toBe(368);
+    const p = t.portionTable!;
+    expect(p.basis).toMatchObject({ unit: 'portion', amount: 1 });
+    expect(p.fields.kcal.value).toBe(110);
+    expect(p.fields.fat.value).toBe(2);
+    expect(p.fields.carbs.value).toBe(18);
+    expect(p.fields.protein.value).toBe(3.9);
+    expect(p.fields.salt.value).toBe(0.01);
+  });
+  it('box-diet style label: per 100 g + per portion, no weight printed', () => {
+    const t = parseNutritionTable(lines(
+      'Wartość odżywcza 100 g Porcja',
+      'Wartość energetyczna 142 kcal 497 kcal',
+      'Tłuszcz 5,1 g 17,9 g',
+      'Węglowodany 14 g 49 g',
+      'Białko 9,6 g 33,6 g',
+    ));
+    expect(t.servingSize).toBeNull();
+    expect(t.portionTable?.fields.kcal.value).toBe(497);
+    expect(t.portionTable?.fields.protein.value).toBe(33.6);
+    expect(impliedPortionSize(t)).toBe(350);
+  });
+  it('no portion table for a single-column label', () => {
+    const t = parseNutritionTable(lines('w 100 g', 'Energia 250 kcal', 'Tłuszcz 12 g', 'Białko 32 g'));
+    expect(t.portionTable ?? null).toBeNull();
+  });
+  it('a „porcji” line under a single-column header does not invent a second column', () => {
+    const t = parseNutritionTable(lines('w 100 g', 'Opakowanie zawiera 10 porcji', 'Energia 250 kcal', 'Tłuszcz 12 g', 'Białko 32 g'));
+    expect(t.fields.kcal).toMatchObject({ value: 250, status: 'ok' });
+    expect(t.fields.protein).toMatchObject({ value: 32, status: 'ok' });
+    expect(t.portionTable ?? null).toBeNull();
   });
 });

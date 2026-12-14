@@ -289,15 +289,25 @@ function assert(cond, msg) {
     const ctx2 = await b.newContext({ viewport: { width: 393, height: 852 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true, permissions: ['camera'] });
     const p2 = await ctx2.newPage();
     let posted = null;
+    let labelKind = 'granola';
+    const empty = { kcal: null, kj: null, fat: null, carbs: null, sugars: null, fiber: null, protein: null, salt: null, sodium_mg: null };
     await p2.route('**/.netlify/functions/scan-label', async (route) => {
       if (route.request().method() === 'GET') return route.fulfill({ json: { enabled: true } });
       posted = route.request().postDataJSON();
       await new Promise((r) => setTimeout(r, 1500)); // like a real model call: the photo must stay frozen meanwhile
       if (posted.code !== 'kod123') return route.fulfill({ status: 401, json: { error: 'Nieprawidłowy kod dostępu' } });
+      // Box-diet dish: per 100 g + per portion, no weight printed, no barcode.
+      if (labelKind === 'dish') return route.fulfill({ json: { label: {
+        is_nutrition_label: true, basis: '100g', portion_size: null, package_size: null, product_name: null, barcode: null,
+        values: { ...empty, kcal: 142, kj: 595, fat: 5.1, carbs: 14, sugars: 2.3, fiber: 1.8, protein: 9.6, salt: 0.6 },
+        uncertain: [],
+        portion_values: { ...empty, kcal: 497, kj: 2083, fat: 17.9, carbs: 49, sugars: 8.1, fiber: 6.3, protein: 33.6, salt: 2.1 },
+        portion_uncertain: ['fat'], note: '',
+      } } });
       return route.fulfill({ json: { label: {
         is_nutrition_label: true, basis: '100g', portion_size: 30, package_size: 500, product_name: 'Granola testowa', barcode: '5 900259 000804',
         values: { kcal: 368, kj: 1554, fat: 6.5, carbs: 60, sugars: 1.2, fiber: 9.8, protein: 13, salt: 0.02, sodium_mg: null },
-        uncertain: ['fiber'], note: '',
+        uncertain: ['fiber'], portion_values: null, portion_uncertain: [], note: '',
       } } });
     });
     try {
@@ -344,7 +354,39 @@ function assert(cond, msg) {
       await p2.getByTestId('shutter').click();
       await p2.getByTestId('amount-input').waitFor({ timeout: 30000 });
       assert(await p2.getByText('Granola testowa').count() > 0, 'known barcode opens the saved product');
-      console.log('✓ ai-scan-in-pwa (mock serwera)');
+      // Catering dish: both columns, no weight → save the portion column as the whole dish.
+      labelKind = 'dish';
+      await p2.goto(base);
+      await p2.getByTestId('scan-button').click();
+      await p2.getByText('Odczyt AI').waitFor({ timeout: 10000 });
+      await p2.getByTestId('shutter').click();
+      await p2.getByTestId('dish-whole').waitFor({ timeout: 30000 });
+      assert(await p2.getByTestId('nutrient-kcal').inputValue() === '142', 'per 100 g by default');
+      await p2.getByTestId('dish-whole').click();
+      await p2.waitForTimeout(300);
+      assert(await p2.getByTestId('nutrient-kcal').inputValue() === '497', 'portion column kcal');
+      assert(await p2.getByTestId('nutrient-protein').inputValue() === '33,6', 'portion column protein');
+      assert(await p2.getByTestId('package-size').count() === 0, 'no package weight for a whole dish');
+      assert((await p2.getByTestId('dish-hint').innerText()).includes('ok. 350 g'), 'weight estimated from both kcal columns');
+      await p2.getByTestId('product-name').fill('Catering: obiad');
+      await p2.screenshot({ path: `${outDir}/ai-whole-dish.png`, fullPage: true });
+      assert(await p2.getByText('Do sprawdzenia: 1').count() === 1, 'uncertain portion fat must be confirmed');
+      await p2.getByLabel('Potwierdź wartość').click();
+      await p2.getByTestId('product-save').click();
+      await p2.getByTestId('amount-input').waitFor({ timeout: 10000 });
+      await p2.waitForTimeout(300);
+      assert(await p2.getByTestId('amount-input').inputValue() === '1', '1 portion preselected');
+      const dk = await p2.getByTestId('computed-kcal').innerText();
+      assert(dk.startsWith('497'), `whole dish = 497 kcal, got ${dk}`);
+      await p2.screenshot({ path: `${outDir}/ai-whole-dish-portion.png` });
+      // The choice is remembered for the next scan.
+      await p2.goto(base);
+      await p2.getByTestId('scan-button').click();
+      await p2.getByText('Odczyt AI').waitFor({ timeout: 10000 });
+      await p2.getByTestId('shutter').click();
+      await p2.getByTestId('dish-whole').waitFor({ timeout: 30000 });
+      assert(await p2.getByTestId('nutrient-kcal').inputValue() === '497', 'whole dish remembered');
+      console.log('✓ ai-scan-in-pwa (mock serwera, w tym „Całe danie”)');
     } catch (e) {
       failures++;
       await p2.screenshot({ path: `${outDir}/ai-failure.png` }).catch(() => {});

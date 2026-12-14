@@ -50,6 +50,12 @@ export interface ParsedTable {
   productName?: string | null;
   /** EAN read from the photo (AI only), check digit verified. */
   barcode?: string | null;
+  /**
+   * The same table read from its „porcja” column (basis: 1 portion), when the
+   * label has both columns — lets a ready meal be saved „as a whole” when its
+   * weight is not printed.
+   */
+  portionTable?: ParsedTable | null;
 }
 
 export const LOW_CONFIDENCE = 0.8;
@@ -146,18 +152,29 @@ const ENERGY_RE = /energ|wartosc energetyczna|\bkcal\b|\bkj\b|brennwert|valore e
 function detectBasis(rows: Row[]): { unit: BasisUnit; amount: number; detected: boolean; column: number; servingSize: number | null; portionColumn: number | null; reason?: string } {
   let servingSize: number | null = null;
   const all = rows.map((r) => r.norm).join(' \n ');
-  const serv = /(?:porcj\w*|serving|portion|porz\w*)\s*(?:\(|=|:|-)?\s*(\d+(?:[.,]\d+)?)\s*(g|ml)\b/.exec(all) ?? /(\d+(?:[.,]\d+)?)\s*(g|ml)\s*(?:\)|-)?\s*(?:porcj|serving|portion)/.exec(all);
+  const serv = /(?:porcj\w*|serving|portion|porz\w*)\s*(?:\(|=|:|-)?\s*(\d+(?:[.,]\d+)?)\s*(g|ml)\b/.exec(all);
+  // "30 g porcja" — but not the "100 g" column header followed by the "porcja" header.
+  const servAfter = /(\d+(?:[.,]\d+)?)\s*(g|ml)\s*(?:\)|-)?\s*(?:porcj|serving|portion)/.exec(all);
   if (serv) servingSize = parseDecimal(serv[1]);
+  else if (servAfter && parseDecimal(servAfter[1]) !== 100) servingSize = parseDecimal(servAfter[1]);
 
-  for (const r of rows) {
+  const PORTION_HEADER = /porcj|serving|portion|porz/;
+  for (let i = 0; i < rows.length; i++) {
+    const r = rows[i];
     const has100 = /\b100\s*(g|ml)\b|\bw 100\b|per 100|na 100|pro 100|per 100\s*(g|ml)/.test(r.norm);
     if (!has100) continue;
     const unit: BasisUnit = /100\s*ml/.test(r.norm) ? 'ml' : 'g';
     const idx100 = r.norm.search(/100\s*(g|ml)|w 100|per 100|na 100|pro 100/);
-    const idxPortion = r.norm.search(/porcj|serving|portion|porz/);
-    const column = idxPortion >= 0 && idxPortion < idx100 ? 1 : 0;
-    const portionColumn = idxPortion >= 0 ? 1 - column : null;
-    return { unit, amount: 100, detected: true, column, servingSize, portionColumn };
+    const idxPortion = r.norm.search(PORTION_HEADER);
+    if (idxPortion >= 0) {
+      const column = idxPortion < idx100 ? 1 : 0;
+      return { unit, amount: 100, detected: true, column, servingSize, portionColumn: 1 - column };
+    }
+    // Headers recognised as separate lines ("w 100 g" / "w porcji 30 g"): a
+    // portion header right after the 100 g one is the second column.
+    const header = (x: Row | undefined) => !!x && PORTION_HEADER.test(x.norm) && !ENERGY_RE.test(x.norm) && extractNumbers(x.norm).filter((t) => t.unit !== '%').length <= 1;
+    if (header(rows[i + 1]) || header(rows[i + 2])) return { unit, amount: 100, detected: true, column: 0, servingSize, portionColumn: 1 };
+    return { unit, amount: 100, detected: true, column: 0, servingSize, portionColumn: null };
   }
   // Fallback: any mention of 100 ml / 100 g anywhere.
   if (/100\s*ml/.test(all)) return { unit: 'ml', amount: 100, detected: true, column: 0, servingSize, portionColumn: null };
@@ -198,15 +215,20 @@ function makeField(value: number | null, status: FieldStatus, source?: string, r
   return { value, status, source, reason };
 }
 
-export function parseNutritionTable(lines: OcrLine[], opts: { lowConfidence?: number } = {}): ParsedTable {
-  const threshold = opts.lowConfidence ?? LOW_CONFIDENCE;
-  const rows = buildRows(lines);
-  const basis = detectBasis(rows);
+interface ColumnCheck {
+  column: number;
+  servingSize: number | null;
+}
+
+/**
+ * Reads one column of the table; `cross` = the per-portion column used to catch
+ * lost decimal commas. `strict`: a row without that column gives no value
+ * (instead of the first number, flagged) — used for the optional portion column.
+ */
+function readFields(rows: Row[], column: number, cross: ColumnCheck | null, threshold: number, strict = false): Record<NutrientKey, ParsedField> {
   const fields = {} as Record<NutrientKey, ParsedField>;
   for (const k of NUTRIENT_KEYS) fields[k] = makeField(null, 'missing');
-
   const lowConf = (r: Row) => r.confidence < threshold;
-  const used = new Set<number>();
 
   // ---- Energy: kcal may be on the energy row or on the next row. ----
   let kcalField: ParsedField | null = null;
@@ -219,22 +241,21 @@ export function parseNutritionTable(lines: OcrLine[], opts: { lowConfidence?: nu
     for (const sr of scope) {
       if (sr !== r && MATCHERS.fat.include.test(sr.norm)) break; // next nutrient started
       const toks = extractNumbers(sr.norm);
-      const kcal = pickValue(toks, basis.column, ['kcal']);
-      if (kcal) {
+      const kcal = pickValue(toks, column, ['kcal']);
+      if (kcal && !(strict && kcal.ambiguous)) {
         const reasons: string[] = [];
         if (lowConf(sr)) reasons.push('niska pewność OCR');
         if (kcal.ambiguous) reasons.push('nie wiadomo, z której kolumny');
-        if (basis.portionColumn != null) {
-          const other = kcal.candidates[basis.portionColumn];
-          const exp = portionMismatch(kcal.token.value, other ? other.value : null, basis.servingSize, true);
+        if (cross) {
+          const other = kcal.candidates[cross.column];
+          const exp = portionMismatch(kcal.token.value, other ? other.value : null, cross.servingSize, true);
           if (exp != null) reasons.push(`nie zgadza się z kolumną porcji (≈ ${Math.round(exp)} kcal)`);
         }
         kcalField = makeField(kcal.token.value, reasons.length ? 'review' : 'ok', sr.text, reasons.join(', ') || undefined);
-        used.add(rows.indexOf(sr));
         return;
       }
-      const kj = pickValue(toks, basis.column, ['kj']);
-      if (kj && !kjValue) kjValue = { v: kj.token.value, row: sr };
+      const kj = pickValue(toks, column, ['kj']);
+      if (kj && !(strict && kj.ambiguous) && !kjValue) kjValue = { v: kj.token.value, row: sr };
     }
   });
   if (kcalField) fields.kcal = kcalField;
@@ -249,8 +270,8 @@ export function parseNutritionTable(lines: OcrLine[], opts: { lowConfidence?: nu
 
   rows.forEach((r, i) => {
     if (SODIUM_RE.test(r.norm) && !MATCHERS.salt.include.test(r.norm)) {
-      const t = pickValue(extractNumbers(r.norm), basis.column, ['g', 'mg', '']);
-      if (t) sodium = { v: t.token.unit === 'mg' ? t.token.value / 1000 : t.token.value, row: r };
+      const t = pickValue(extractNumbers(r.norm), column, ['g', 'mg', '']);
+      if (t && !(strict && t.ambiguous)) sodium = { v: t.token.unit === 'mg' ? t.token.value / 1000 : t.token.value, row: r };
       return;
     }
     for (const key of order) {
@@ -264,8 +285,8 @@ export function parseNutritionTable(lines: OcrLine[], opts: { lowConfidence?: nu
         source = rows[i + 1];
         toks = extractNumbers(source.norm);
       }
-      const picked = pickValue(toks, basis.column, ['g', 'mg', '']);
-      if (!picked) continue;
+      const picked = pickValue(toks, column, ['g', 'mg', '']);
+      if (!picked || (strict && picked.ambiguous)) continue;
       let value = picked.token.unit === 'mg' ? picked.token.value / 1000 : picked.token.value;
       const reasons: string[] = [];
       const nine = gReadAsNine(picked.token);
@@ -273,10 +294,10 @@ export function parseNutritionTable(lines: OcrLine[], opts: { lowConfidence?: nu
         value = nine;
         reasons.push(`odczytano „${picked.token.raw}” — prawdopodobnie ${String(nine).replace('.', ',')} g`);
       } else if (picked.token.unit === '') reasons.push('brak jednostki przy liczbie');
-      if (basis.portionColumn != null) {
-        const other = picked.candidates[basis.portionColumn];
+      if (cross) {
+        const other = picked.candidates[cross.column];
         const otherValue = other ? gReadAsNine(other) ?? (other.unit === 'mg' ? other.value / 1000 : other.value) : null;
-        const exp = portionMismatch(value, otherValue, basis.servingSize);
+        const exp = portionMismatch(value, otherValue, cross.servingSize);
         if (exp != null) reasons.push(`nie zgadza się z kolumną porcji (≈ ${String(Math.round(exp * 10) / 10).replace('.', ',')} g)`);
       }
       if (picked.token.lessThan) reasons.push(`podano jako „< ${String(value).replace('.', ',')}”`);
@@ -293,13 +314,45 @@ export function parseNutritionTable(lines: OcrLine[], opts: { lowConfidence?: nu
     const s = sodium as { v: number; row: Row };
     fields.salt = makeField(Math.round(s.v * 2.5 * 100) / 100, 'review', s.row.text, 'Wyliczono z sodu (× 2,5) — potwierdź');
   }
+  return fields;
+}
+
+export function parseNutritionTable(lines: OcrLine[], opts: { lowConfidence?: number } = {}): ParsedTable {
+  const threshold = opts.lowConfidence ?? LOW_CONFIDENCE;
+  const rows = buildRows(lines);
+  const basis = detectBasis(rows);
+  const cross = basis.portionColumn != null ? { column: basis.portionColumn, servingSize: basis.servingSize } : null;
+  const fields = readFields(rows, basis.column, cross, threshold);
+  const portionTable = basis.portionColumn != null && basis.unit !== 'portion'
+    ? portionTableOf(readFields(rows, basis.portionColumn, null, threshold, true), basis.servingSize)
+    : null;
 
   return finalizeTable({
     basis: { unit: basis.unit, amount: basis.amount, detected: basis.detected, reason: basis.reason },
     servingSize: basis.servingSize,
     fields,
     rows: rows.map((r) => r.text),
+    portionTable,
   });
+}
+
+/** Fields read from the „porcja” column → a table on the basis of 1 portion (null when too little was read). */
+export function portionTableOf(fields: Record<NutrientKey, ParsedField>, servingSize: number | null): ParsedTable | null {
+  const found = NUTRIENT_KEYS.filter((k) => fields[k].value != null).length;
+  if (found < 2 || fields.kcal.value == null) return null;
+  return finalizeTable({ basis: { unit: 'portion', amount: 1, detected: true }, servingSize, fields, rows: [] });
+}
+
+/**
+ * Weight of the portion implied by the two columns (portion kcal ÷ kcal per
+ * 100). Only an estimate for display — never stored as a printed value.
+ */
+export function impliedPortionSize(table: ParsedTable): number | null {
+  const per100 = table.fields.kcal.value;
+  const portion = table.portionTable?.fields.kcal.value;
+  if (table.basis.unit === 'portion' || !per100 || !portion || per100 < 20) return null;
+  const size = (portion / per100) * 100;
+  return size >= 5 && size <= 3000 ? Math.round(size / 5) * 5 : null;
 }
 
 /** Highest value that can physically appear on a label for the given basis. */
