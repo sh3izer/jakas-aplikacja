@@ -1,26 +1,28 @@
 /**
- * Create / edit a product. Also the review screen for OCR results:
- * fields the OCR was unsure about are highlighted and MUST be confirmed
- * (or corrected) by the user before the product can be saved.
+ * Create / edit a product. Also the screen after a table scan („quick add”):
+ * choose whether the values are for the whole dish/package or per 100 g/ml,
+ * say how much was eaten and add it straight to the day (or meal) — no
+ * second screen. Fields the OCR was unsure about are highlighted and MUST be
+ * confirmed (or corrected) before anything is saved.
  */
 import React, { useCallback, useEffect, useState } from 'react';
 import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet, View } from 'react-native';
 import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
-import { Button, Chip, Field, Notice, Press, SectionTitle, SheetHeader, T } from '../components/ui';
+import { Button, Chip, Field, Notice, Press, SectionTitle, SheetHeader, T, tap } from '../components/ui';
 import { alert, confirm, showError } from '../components/actions';
 import {
   BasisUnit, NUTRIENT_KEYS, PACKAGE_LABEL, LABEL_PORTION, Serving, isOffServing, NUTRIENT_LABELS, NUTRIENT_UNITS, NutrientKey, Nutrients, defaultReferenceAmount, emptyNutrients,
-  formatNumber, parseDecimal, validateReference,
+  formatNumber, formatNutrient, parseDecimal, scaleNutrients, validateReference,
 } from '../core/nutrition';
 import type { Product } from '../core/types';
 import { newId } from '../core/types';
 import { getRepo } from '../services/database';
-import { recallProduct, takePendingOcr, takePickedBarcode } from '../state/handoff';
+import { getMealDraft, recallProduct, setMealDraft, takePendingOcr, takePickedBarcode } from '../state/handoff';
 import { type ParsedTable, impliedPortionSize } from '../core/ocr/parseNutritionTable';
 import { isValidBarcode, normalizeBarcode } from '../core/off';
-import { notifyDataChanged } from '../state/store';
+import { notifyDataChanged, useSelectedDay } from '../state/store';
 import { useSettings } from '../state/settings';
 import { isValidGi } from '../core/glycemic';
 import { radius, space, useTheme } from '../theme';
@@ -54,14 +56,19 @@ export default function ProductForm() {
   const [gi, setGi] = useState('');
   const { settings, update } = useSettings();
   const [review, setReview] = useState<Review>({});
-  // Table with both columns: per 100 g/ml or the „porcja” column as one whole dish.
-  const [dish, setDish] = useState<{ main: ParsedTable; whole: boolean } | null>(null);
+  // The scanned table (its „porcja” column, if any, is in scan.portionTable).
+  const [scan, setScan] = useState<ParsedTable | null>(null);
+  // Quick add after a scan: how much was eaten (portions, or g/ml per 100).
+  const [eat, setEat] = useState('');
+  const day = useSelectedDay();
   const [fromOcr, setFromOcr] = useState(false);
   const [ocrRows, setOcrRows] = useState<string[]>([]);
   const [saving, setSaving] = useState(false);
   // After a scan: short result panel; the full form is one tap away.
   const [more, setMore] = useState(false);
   const compact = fromOcr && !existing && !more;
+  const quick = fromOcr && !existing;
+  const forMeal = params.mode === 'meal';
 
   useEffect(() => {
     (async () => {
@@ -73,9 +80,9 @@ export default function ProductForm() {
           setOcrRows(tb.rows);
           if (pending.barcode) setBarcode(pending.barcode);
           if (pending.barcodeFromPhoto) setBarcodeFromPhoto(true);
-          const whole = !!tb.portionTable && settings.scanWholeDish;
-          if (tb.portionTable) setDish({ main: tb, whole });
-          applyTable(whole ? tb.portionTable! : tb);
+          setScan(tb);
+          const whole = tb.basis.unit === 'portion' || (!!tb.portionTable && settings.scanWholeDish);
+          applyBasis(tb, whole);
         }
       }
       if (params.id) {
@@ -122,11 +129,26 @@ export default function ProductForm() {
     setReview(r);
   }
 
+  /**
+   * Scan result as „whole dish/package” (1 portion) or „per 100 g/ml”. Uses the
+   * matching column when the label has it; otherwise only the basis changes and
+   * the values stay as read (the screen then asks to check them).
+   */
+  function applyBasis(tb: ParsedTable, whole: boolean) {
+    if (whole) {
+      applyTable(tb.basis.unit !== 'portion' && tb.portionTable ? tb.portionTable : tb);
+      setUnit('portion');
+    } else {
+      applyTable(tb);
+      setUnit(tb.basis.unit === 'ml' ? 'ml' : 'g');
+    }
+    setEat(whole ? '1' : tb.packageSize && tb.basis.unit !== 'portion' ? formatNumber(tb.packageSize, 1) : '');
+  }
+
   const chooseWhole = (whole: boolean) => {
-    if (!dish || dish.whole === whole) return;
-    setDish({ ...dish, whole });
-    applyTable(whole ? dish.main.portionTable! : dish.main);
-    update({ scanWholeDish: whole }).catch(() => {});
+    if (!scan || (unit === 'portion') === whole) return;
+    applyBasis(scan, whole);
+    if (scan.portionTable) update({ scanWholeDish: whole }).catch(() => {});
   };
 
   const setValue = (k: NutrientKey) => (s: string) => {
@@ -138,6 +160,14 @@ export default function ProductForm() {
 
   const pending = (Object.keys(review) as (NutrientKey | 'basis')[]).filter((k) => !review[k]!.confirmed);
   const refAmount = defaultReferenceAmount(unit);
+  const eatQty = parseDecimal(eat);
+  const eatValid = eatQty != null && eatQty > 0 && eatQty <= (unit === 'portion' ? 100 : 100000);
+  const eaten = (() => {
+    if (!quick || !eatValid) return null;
+    const n = emptyNutrients();
+    for (const k of NUTRIENT_KEYS) n[k] = values[k].trim() ? parseDecimal(values[k]) : null;
+    return n.kcal == null ? null : scaleNutrients({ unit, amount: refAmount, nutrients: n }, eatQty!);
+  })();
 
   const parsed = (): { nutrients: Nutrients; errors: string[] } => {
     const nutrients = emptyNutrients();
@@ -181,6 +211,10 @@ export default function ProductForm() {
       alert('Kod kreskowy', 'Ten kod ma nieprawidłową cyfrę kontrolną. Sprawdź cyfry pod kodem albo zeskanuj go przyciskiem obok pola.');
       return;
     }
+    if (quick && !eatValid) {
+      alert('Ile zjadłeś?', unit === 'portion' ? 'Wpisz liczbę porcji, np. 1 (całe danie) albo 0,5.' : `Wpisz, ile ${unit === 'ml' ? 'ml' : 'gramów'} zjadłeś — np. masę całego opakowania.`);
+      return;
+    }
     const giValue = parseDecimal(gi);
     if (settings.glycemicLoad && gi.trim() && !isValidGi(giValue)) {
       alert('Indeks glikemiczny', 'IG to liczba od 0 do 100 (glukoza = 100).');
@@ -217,7 +251,26 @@ export default function ProductForm() {
           // Untouched when the option is off, so turning it off never erases saved values.
           gi: settings.glycemicLoad ? (gi.trim() ? giValue : null) : undefined,
         };
-        await (await getRepo()).upsertProduct(p);
+        const repo = await getRepo();
+        await repo.upsertProduct(p);
+        if (quick) {
+          // Straight to the day (or the meal being composed) — no second screen.
+          const pkgServing = unit !== 'portion' && pkgSize && eatQty === pkgSize;
+          const servingLabelOut = unit === 'portion' ? null : pkgServing ? PACKAGE_LABEL : null;
+          const servingCount = pkgServing ? 1 : null;
+          if (forMeal) {
+            const draft = getMealDraft() ?? { name: '', items: [] };
+            setMealDraft({ ...draft, items: [...draft.items, { key: newId('d'), product: p, quantity: eatQty!, servingLabel: servingLabelOut, servingCount }] });
+            notifyDataChanged();
+            router.dismissTo('/meal-form');
+          } else {
+            await repo.addEntry({ day, product: p, quantity: eatQty!, servingLabel: servingLabelOut, servingCount });
+            notifyDataChanged();
+            if (settings.haptics) tap('success');
+            router.dismissAll();
+          }
+          return;
+        }
         notifyDataChanged();
         if (existing) router.back();
         else router.replace({ pathname: '/portion', params: { productId: p.id, mode: params.mode ?? 'day' } });
@@ -242,7 +295,7 @@ export default function ProductForm() {
       router.dismissAll();
     });
 
-  const basisText = unit === 'portion' ? '1 porcję' : `100 ${unit}`;
+  const basisText = unit === 'portion' ? (quick ? 'całe danie' : '1 porcję') : `100 ${unit}`;
   return (
     <KeyboardAvoidingView style={{ flex: 1, backgroundColor: t.bg }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
       <SheetHeader title={existing ? 'Edytuj produkt' : fromOcr ? (barcode ? 'Nowy produkt z kodu' : 'Odczytana tabela') : 'Nowy produkt'} onClose={() => router.back()} />
@@ -291,9 +344,18 @@ export default function ProductForm() {
           ) : null}
         </View>
 
-        {dish ? <DishChoice main={dish.main} whole={dish.whole} onChoose={chooseWhole} /> : null}
+        {quick && scan ? (
+          <BasisChoice
+            scan={scan}
+            whole={unit === 'portion'}
+            onChoose={(w) => {
+              chooseWhole(w);
+              if (review.basis) confirmField('basis');
+            }}
+          />
+        ) : null}
 
-        {compact && !(review.basis && !review.basis.confirmed) ? null : (
+        {quick ? null : (
           <>
             <SectionTitle>Wartości podane na</SectionTitle>
             <View style={{ flexDirection: 'row', gap: 8 }}>
@@ -358,7 +420,19 @@ export default function ProductForm() {
           </>
         ) : null}
 
-        {unit !== 'portion' ? (
+        {quick ? (
+          <EatCard
+            unit={unit}
+            eat={eat}
+            setEat={setEat}
+            valid={eatValid}
+            packageSize={parseDecimal(packageSize)}
+            servingSize={parseDecimal(servingSize)}
+            eaten={eaten}
+          />
+        ) : null}
+
+        {unit !== 'portion' && !compact ? (
           <>
             <SectionTitle>Całe opakowanie</SectionTitle>
             <View style={[styles.card, { backgroundColor: t.surface, borderColor: t.border }]}>
@@ -367,7 +441,7 @@ export default function ProductForm() {
                 <Field testID="package-size" containerStyle={{ width: 140 }} value={packageSize} onChangeText={setPackageSize} keyboardType="decimal-pad" suffix={unit} placeholder="np. 250" accessibilityLabel="Masa netto opakowania" />
               </View>
               <T v="caption" style={{ marginTop: 6, lineHeight: 18 }}>
-                Opcjonalnie. Wartości są podane na 100 {unit} — wpisz masę całego produktu z opakowania, a przy dodawaniu wybierzesz „{PACKAGE_LABEL}” jednym dotknięciem.
+                Opcjonalnie. Zapamiętam ją przy produkcie — następnym razem wybierzesz „{PACKAGE_LABEL}” jednym dotknięciem.
               </T>
             </View>
             {compact ? null : (
@@ -383,7 +457,7 @@ export default function ProductForm() {
         ) : null}
 
         {compact ? (
-          <Button testID="more-options" title="Więcej opcji (marka, kod, porcja, jednostka)" kind="ghost" onPress={() => setMore(true)} style={{ marginTop: space(4) }} />
+          <Button testID="more-options" title="Więcej opcji (marka, kod, masa opakowania)" kind="ghost" onPress={() => setMore(true)} style={{ marginTop: space(4) }} />
         ) : null}
 
         {ocrRows.length && !compact ? (
@@ -400,29 +474,87 @@ export default function ProductForm() {
         ) : null}
       </ScrollView>
       <View style={{ padding: space(4), paddingBottom: insets.bottom + space(3) }}>
-        <Button testID="product-save" title={pending.length ? `Do sprawdzenia: ${pending.length}` : fromOcr && !existing ? 'Dalej — wybierz ilość' : 'Zapisz produkt'} onPress={save} loading={saving} kind={pending.length ? 'secondary' : 'primary'} />
+        <Button testID="product-save" title={pending.length ? `Do sprawdzenia: ${pending.length}` : quick ? (forMeal ? 'Dodaj do posiłku' : `Dodaj${eaten?.kcal != null ? ` · ${formatNumber(eaten.kcal, 0)} kcal` : ''}`) : 'Zapisz produkt'} onPress={save} loading={saving} kind={pending.length ? 'secondary' : 'primary'} />
       </View>
     </KeyboardAvoidingView>
   );
 }
 
-/** Label with both columns: save per 100 g/ml, or the portion column as one whole dish (weight not needed). */
-function DishChoice({ main, whole, onChoose }: { main: ParsedTable; whole: boolean; onChoose: (whole: boolean) => void }) {
-  const per = `100 ${main.basis.unit === 'ml' ? 'ml' : 'g'}`;
-  const size = main.servingSize ?? impliedPortionSize(main);
-  const sizeText = size ? `${main.servingSize ? '' : 'ok. '}${formatNumber(size, 0)} ${main.basis.unit === 'ml' ? 'ml' : 'g'}` : null;
+/** After a scan: are the values for the whole dish/package or per 100 g/ml? */
+function BasisChoice({ scan, whole, onChoose }: { scan: ParsedTable; whole: boolean; onChoose: (whole: boolean) => void }) {
+  const t = useTheme();
+  const u = scan.basis.unit === 'ml' ? 'ml' : 'g';
+  const size = scan.servingSize ?? impliedPortionSize(scan);
+  const twoColumns = scan.basis.unit !== 'portion' && !!scan.portionTable;
+  let hint: string;
+  if (whole) {
+    hint = twoColumns
+      ? `Wartości z kolumny porcji. Masa nie jest potrzebna${size ? ` (porcja to ${scan.servingSize ? '' : 'ok. '}${formatNumber(size, 0)} ${u}${scan.servingSize ? '' : ' — wyliczone z kalorii obu kolumn'})` : ''}.`
+      : scan.basis.unit === 'portion'
+        ? 'Tabela podaje wartości na porcję — masa nie jest potrzebna.'
+        : `Na zdjęciu są wartości na 100 ${u}. Jeśli wybierasz całe danie, wpisz poniżej wartości dla całości.`;
+  } else {
+    hint = scan.basis.unit === 'portion'
+      ? `Na zdjęciu są wartości na porcję. Jeśli wybierasz 100 ${u}, wpisz poniżej wartości na 100 ${u}.`
+      : `Podasz niżej, ile ${u === 'ml' ? 'ml' : 'gramów'} zjadłeś.${twoColumns ? ' Danie bez podanej masy? Wybierz „Całe danie”.' : ''}`;
+  }
+  const mismatch = (whole && scan.basis.unit !== 'portion' && !twoColumns) || (!whole && scan.basis.unit === 'portion');
   return (
     <>
-      <SectionTitle>Tabela ma dwie kolumny — zapisz</SectionTitle>
-      <View style={{ flexDirection: 'row', gap: 8 }}>
-        <Chip testID="dish-per100" label={`Na ${per}`} active={!whole} onPress={() => onChoose(false)} />
-        <Chip testID="dish-whole" label="Całe danie (porcja)" active={whole} onPress={() => onChoose(true)} />
+      <SectionTitle>Wartości z tabeli są na</SectionTitle>
+      <View style={{ flexDirection: 'row', gap: 8, flexWrap: 'wrap' }}>
+        <Chip testID="basis-whole" label="Całe danie / opakowanie" active={whole} onPress={() => onChoose(true)} />
+        <Chip testID="basis-100" label={`100 ${u}`} active={!whole} onPress={() => onChoose(false)} />
       </View>
-      <T v="caption" testID="dish-hint" style={{ marginTop: 6, lineHeight: 18 }}>
-        {whole
-          ? `Zapisuję wartości z kolumny porcji — przy dodawaniu wystarczy „1 porcja”, masa nie jest potrzebna.${sizeText ? ` Porcja to ${sizeText}${main.servingSize ? '' : ' (wyliczone z kalorii obu kolumn)'}.` : ''}`
-          : `Danie bez podanej masy (np. catering)? Wybierz „Całe danie” — zapiszę wartości z kolumny porcji. Zapamiętam ten wybór przy kolejnych skanach.`}
-      </T>
+      <T v="caption" testID="basis-hint" color={mismatch ? t.warning : undefined} style={{ marginTop: 6, lineHeight: 18 }}>{hint}</T>
+    </>
+  );
+}
+
+/** After a scan: how much was eaten, with the resulting kcal and macros. */
+function EatCard({ unit, eat, setEat, valid, packageSize, servingSize, eaten }: {
+  unit: BasisUnit; eat: string; setEat: (s: string) => void; valid: boolean; packageSize: number | null; servingSize: number | null; eaten: Nutrients | null;
+}) {
+  const t = useTheme();
+  const whole = unit === 'portion';
+  const chips: { label: string; value: number }[] = whole
+    ? [{ label: 'pół', value: 0.5 }, { label: 'całe', value: 1 }]
+    : [
+        ...(packageSize && packageSize > 0 ? [{ label: `całe opakowanie (${formatNumber(packageSize, 0)} ${unit})`, value: packageSize }] : []),
+        ...(servingSize && servingSize > 0 ? [{ label: `porcja (${formatNumber(servingSize, 0)} ${unit})`, value: servingSize }] : []),
+      ];
+  return (
+    <>
+      <SectionTitle>Ile zjadłeś?</SectionTitle>
+      <View style={[styles.card, { backgroundColor: t.surface, borderColor: t.border }]}>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: space(3) }}>
+          <T v="label" style={{ flex: 1 }}>{whole ? 'Porcje (1 = całe danie)' : `Zjedzona ilość`}</T>
+          <Field
+            testID="eat-amount"
+            containerStyle={{ width: 140 }}
+            value={eat}
+            onChangeText={setEat}
+            keyboardType="decimal-pad"
+            suffix={whole ? '×' : unit}
+            placeholder={whole ? '1' : 'np. 350'}
+            warning={eat !== '' && !valid ? ' ' : null}
+            accessibilityLabel="Zjedzona ilość"
+          />
+        </View>
+        {chips.length ? (
+          <View style={{ flexDirection: 'row', gap: 8, flexWrap: 'wrap', marginTop: space(3) }}>
+            {chips.map((c) => (
+              <Chip key={c.label} label={c.label} active={valid && parseDecimal(eat) === c.value} onPress={() => setEat(formatNumber(c.value, 1))} />
+            ))}
+          </View>
+        ) : null}
+        {!whole && !chips.length ? (
+          <T v="caption" style={{ marginTop: 6, lineHeight: 18 }}>Wpisz masę całego produktu z opakowania albo tyle, ile zjadłeś.</T>
+        ) : null}
+        <T v="label" testID="eat-total" style={{ marginTop: space(3), fontWeight: '600' }}>
+          {eaten ? `= ${formatNumber(eaten.kcal ?? 0, 0)} kcal · B ${formatNutrient('protein', eaten.protein)} · W ${formatNutrient('carbs', eaten.carbs)} · T ${formatNutrient('fat', eaten.fat)}` : '= — kcal'}
+        </T>
+      </View>
     </>
   );
 }
